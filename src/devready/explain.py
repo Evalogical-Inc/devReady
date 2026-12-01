@@ -70,4 +70,5 @@ EXPLANATIONS = {
     "platform.wsl.version": "Windows only, when the project has a Dockerfile or compose file. Reads the default distribution's version from `wsl -l -v` and warns on WSL 1, which Docker does not support. The distribution name is never shown.",
     "platform.build_tools": "macOS/Linux, when the project has binding.gyp, setup.py, Gemfile or Cargo.toml. Native dependencies need a compiler (Xcode CLT on macOS, cc/gcc/clang and make on Linux).",
     "tasks.make": "make runs the project's Makefile. Checked only when a Makefile exists; the Makefile itself is never read. On Windows install make with Chocolatey, Scoop or use WSL.",
+    "tasks.just": "just runs the project's justfile recipes. Checked only when a justfile exists; the justfile itself is never read.",
 }

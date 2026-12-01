@@ -22,6 +22,14 @@ TASK_TOOLS: list[tuple] = [
         "https://www.gnu.org/software/make/",
         ("Makefile", "makefile", "GNUmakefile"),
     ),
+    (
+        "tasks.just",
+        "just",
+        "just",
+        ("--version",),
+        "https://github.com/casey/just#installation",
+        ("justfile", "Justfile", ".justfile"),
+    ),
 ]
 
 
