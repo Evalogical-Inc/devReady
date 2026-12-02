@@ -73,6 +73,7 @@ With `--recursive` the ids are the same; each result is listed under the package
 | `ruby.version` | Ruby interpreter; checked only when the project pins it (.ruby-version, Gemfile or .tool-versions). |
 | `rust.version` | Rust compiler (rustc); checked only when the project has a rust-toolchain file or pin. |
 | `tasks.just` | just runs the project's justfile recipes. Checked only when a justfile exists; the justfile itself is never read. |
+| `tasks.task` | Task (go-task) runs the project's Taskfile recipes. Checked only when a Taskfile.yml or Taskfile.yaml exists; the Taskfile itself is never read. |
 | `tasks.make` | make runs the project's Makefile. Checked only when a Makefile exists; the Makefile itself is never read. On Windows install make with Chocolatey, Scoop or use WSL. |
 | `terraform.version` | Terraform CLI; checked only when .terraform-version or .tool-versions pins it. |
 | `yarn.version` | Yarn package manager; checked only when package.json packageManager names yarn. |

@@ -16,8 +16,16 @@ CASES = [
     ("justfile", "tasks.just", "just"),
     ("Justfile", "tasks.just", "just"),
     (".justfile", "tasks.just", "just"),
+    ("Taskfile.yml", "tasks.task", "task"),
+    ("Taskfile.yaml", "tasks.task", "task"),
+    ("taskfile.yml", "tasks.task", "task"),
+    ("taskfile.yaml", "tasks.task", "task"),
 ]
-ONE_PER_TOOL = [("Makefile", "tasks.make", "make"), ("justfile", "tasks.just", "just")]
+ONE_PER_TOOL = [
+    ("Makefile", "tasks.make", "make"),
+    ("justfile", "tasks.just", "just"),
+    ("Taskfile.yml", "tasks.task", "task"),
+]
 
 
 def fake_tool(installed):
@@ -55,27 +63,29 @@ def test_missing_fails_with_fixed_text(tmp_path, name, cid, exe):
 def test_both_markers_give_both_results_in_table_order(tmp_path):
     (tmp_path / "justfile").write_text("a:\n")
     (tmp_path / "Makefile").write_text("a:\n")
+    (tmp_path / "Taskfile.yml").write_text("version: '3'\n")
     assert [r.check_id for r in check_tasks(tmp_path, fake_tool(True))] == [
         "tasks.make",
         "tasks.just",
+        "tasks.task",
     ]
 
 
 def test_no_marker_returns_nothing_and_never_probes(tmp_path):
-    for name in ("Makefile.bak", "justfile.old", "notes.txt"):
+    for name in ("Makefile.bak", "justfile.old", "Taskfile.yml.bak", "Taskfile.json"):
         (tmp_path / name).write_text("x")
     tool = fake_tool(True)
     assert check_tasks(tmp_path, tool) == []
     assert tool.calls == []
 
 
-@pytest.mark.parametrize("name", ["Makefile", "justfile"])
+@pytest.mark.parametrize("name", ["Makefile", "justfile", "Taskfile.yml"])
 def test_directory_with_a_marker_name_is_ignored(tmp_path, name):
     (tmp_path / name).mkdir()
     assert check_tasks(tmp_path, fake_tool(True)) == []
 
 
-@pytest.mark.parametrize("name", ["Makefile", "justfile"])
+@pytest.mark.parametrize("name", ["Makefile", "justfile", "Taskfile.yml"])
 def test_symlinked_marker_is_ignored(tmp_path, name):
     target = tmp_path / "real"
     target.write_text("all:\n")

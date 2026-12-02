@@ -71,4 +71,5 @@ EXPLANATIONS = {
     "platform.build_tools": "macOS/Linux, when the project has binding.gyp, setup.py, Gemfile or Cargo.toml. Native dependencies need a compiler (Xcode CLT on macOS, cc/gcc/clang and make on Linux).",
     "tasks.make": "make runs the project's Makefile. Checked only when a Makefile exists; the Makefile itself is never read. On Windows install make with Chocolatey, Scoop or use WSL.",
     "tasks.just": "just runs the project's justfile recipes. Checked only when a justfile exists; the justfile itself is never read.",
+    "tasks.task": "Task (go-task) runs the project's Taskfile recipes. Checked only when a Taskfile.yml or Taskfile.yaml exists; the Taskfile itself is never read.",
 }

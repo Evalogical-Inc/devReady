@@ -30,6 +30,14 @@ TASK_TOOLS: list[tuple] = [
         "https://github.com/casey/just#installation",
         ("justfile", "Justfile", ".justfile"),
     ),
+    (
+        "tasks.task",
+        "Task",
+        "task",
+        ("--version",),
+        "https://taskfile.dev/installation/",
+        ("Taskfile.yml", "Taskfile.yaml", "taskfile.yml", "taskfile.yaml"),
+    ),
 ]
 
 

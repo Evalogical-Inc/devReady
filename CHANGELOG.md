@@ -13,6 +13,7 @@
 - Results list `disk.space` right after `git.identity` instead of just before the config results. Ids and statuses are unchanged.
 - New `tasks.make` check: fails when the project has a `Makefile` (or `makefile`, `GNUmakefile`) and `make` is not installed. The Makefile is never read. Table-driven (`TASK_TOOLS` in `checks/tasks.py`), so other task runners are one row.
 - New `tasks.just` check: fails when the project has a `justfile` (or `Justfile`, `.justfile`) and `just` is not installed. The justfile is never read.
+- New `tasks.task` check: fails when the project has a `Taskfile.yml` or `Taskfile.yaml` and `task` is not installed. The Taskfile is never read.
 
 ## 1.3.0 - 2026-11-04
 - Fix: `python.version` now checks the Python a developer gets in the project (`.venv`/`venv`, else the first `python` on PATH) instead of the interpreter running DevReady, which under pipx is its own isolated environment. The result names the interpreter (`3.12.1 found (.venv\Scripts\python.exe)`), and Python pin checks use the same version. The check can now warn or error (no Python found, broken venv) where it used to always pass (#34).
