@@ -16,6 +16,7 @@ With `--recursive` the ids are the same; each result is listed under the package
 | `docker.platform` | Warns when a Dockerfile `FROM --platform=` or compose `platform:` pins another CPU architecture than the Docker host (the image runs under emulation). Read line by line; no registry lookups. |
 | `docker.daemon` | The Docker CLI can exist while the daemon is stopped. Start Docker Desktop or the service. |
 | `dotnet.version` | The .NET SDK; checked only when the project has a global.json or a dotnet pin. |
+| `git.hooks` | pre-commit runs the project's checks before each commit, but only after `pre-commit install` has put a hook into the repository. Checked only when .pre-commit-config.yaml exists. The hooks directory is the one git itself uses (core.hooksPath is honoured), so Husky setups do not warn. The config file is never reported. |
 | `git.identity` | Commits need user.name and user.email. DevReady checks they exist, never what they are. |
 | `git.lfs` | Git LFS stores large files outside the repository. Checked only when .gitattributes has a filter=lfs line (comments ignored, nested .gitattributes not read). Without git-lfs, those files are checked out as small pointer files. |
 | `git.version` | Git is needed to clone, branch and commit. Install: https://git-scm.com/downloads |
