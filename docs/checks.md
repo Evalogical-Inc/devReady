@@ -17,6 +17,7 @@ With `--recursive` the ids are the same; each result is listed under the package
 | `docker.daemon` | The Docker CLI can exist while the daemon is stopped. Start Docker Desktop or the service. |
 | `dotnet.version` | The .NET SDK; checked only when the project has a global.json or a dotnet pin. |
 | `git.identity` | Commits need user.name and user.email. DevReady checks they exist, never what they are. |
+| `git.lfs` | Git LFS stores large files outside the repository. Checked only when .gitattributes has a filter=lfs line (comments ignored, nested .gitattributes not read). Without git-lfs, those files are checked out as small pointer files. |
 | `git.version` | Git is needed to clone, branch and commit. Install: https://git-scm.com/downloads |
 | `go.version` | Go toolchain; checked only when the project has a go.mod or a golang line in .tool-versions. |
 | `java.version` | Java runtime; checked only when the project pins it (.java-version, .sdkmanrc or .tool-versions). |
