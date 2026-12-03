@@ -1,6 +1,8 @@
 import json
 
-from devready.baseline import diff, load_baseline
+import pytest
+
+from devready.baseline import diff, load_baseline, load_project_baselines
 from devready.cli import main
 from devready.models import Result, Status
 from devready.runner import report
@@ -24,6 +26,39 @@ def test_load_rejects_bad_files(tmp_path):
         json.dumps({"schema_version": 1, "results": [{"check_id": "Bad Id", "status": "pass"}]})
     )
     assert load_baseline(tmp_path / "b.json") == {}  # invalid ids are dropped, not echoed
+
+
+@pytest.mark.parametrize("invalid", [{}, "", None, False, 0])
+def test_load_rejects_non_array_results(tmp_path, invalid):
+    path = tmp_path / "base.json"
+    path.write_text(json.dumps({"schema_version": 1, "results": invalid}))
+    assert load_baseline(path) is None
+
+
+@pytest.mark.parametrize("invalid", [{}, "", None, False, 0])
+def test_recursive_load_rejects_non_array_collections(tmp_path, invalid):
+    path = tmp_path / "base.json"
+    path.write_text(json.dumps({"schema_version": 1, "projects": invalid}))
+    assert load_project_baselines(path) is None
+    path.write_text(
+        json.dumps({"schema_version": 1, "projects": [{"path": ".", "results": invalid}]})
+    )
+    assert load_project_baselines(path) is None
+
+
+def test_load_accepts_empty_result_arrays(tmp_path):
+    path = tmp_path / "base.json"
+    path.write_text(json.dumps({"schema_version": 1, "results": []}))
+    assert load_baseline(path) == {}
+    path.write_text(json.dumps({"schema_version": 1, "projects": [{"path": ".", "results": []}]}))
+    assert load_project_baselines(path) == {".": {}}
+
+
+def test_cli_rejects_non_array_baseline_results(tmp_path, capsys):
+    path = tmp_path / "base.json"
+    path.write_text(json.dumps({"schema_version": 1, "results": {}}))
+    assert main(["check", "--only", "python", "--baseline", str(path)]) == 2
+    assert "not a readable devready" in capsys.readouterr().err
 
 
 def test_diff_changed_new_and_worse():

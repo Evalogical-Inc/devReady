@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New `devready check --policy FILE` (also `fix --plan`; or set `DEVREADY_POLICY`) applies an org policy file (`policy_version` 1 with `require`, `skip`, `env`) on top of each project's `.devready.json`, and to every package with `--recursive` (#44). New ids `policy.<tool>.require`, `policy.env.required` and `policy.file`. A required tool that is not installed fails; one whose version cannot be read is `skip` (not evaluated). A repo's `.devready.json` `skip` cannot hide `policy.*` results. Local paths only, URLs are never fetched. Without the flag nothing changes.
 - Correct zero-major caret ranges: `^0.2.3` now rejects `0.3.0`, and `^0.0.3` rejects `0.0.4`. Partial and wildcard caret ranges keep their documented npm-style bounds.
 - Check Terraform pins from `.terraform-version` and `.tool-versions`; warn on mismatches.
 - Read Java version pins from `.sdkmanrc`, after `.java-version`, without executing SDKMAN configuration.
@@ -11,6 +12,9 @@
 - Add a `devready` pre-commit hook that runs `devready check` at the pre-push stage, including when no files match. Existing CLI options can be passed through `args` (#32).
 - New `devready check --recursive` for monorepos (#43). Packages come from `package.json` `workspaces` and `pnpm-workspace.yaml`, or from folders with pin files up to 3 levels deep. Tool versions, git identity and disk space are checked once; pins, health, Docker files and `.devready.json` per package. Text output has a section per package, `--format json` follows the new `docs/schema-multi.json`, SARIF and JUnit name the package, and `--baseline` compares a saved `--recursive` report package by package. The GitHub Action has a `recursive` input and the MCP tool a `recursive` argument. Up to 200 packages; symlinks are never followed. Output without the flag is unchanged.
 - Results list `disk.space` right after `git.identity` instead of just before the config results. Ids and statuses are unchanged.
+- New `tasks.make` check: fails when the project has a `Makefile` (or `makefile`, `GNUmakefile`) and `make` is not installed. The Makefile is never read. Table-driven (`TASK_TOOLS` in `checks/tasks.py`), so other task runners are one row.
+- New `tasks.just` check: fails when the project has a `justfile` (or `Justfile`, `.justfile`) and `just` is not installed. The justfile is never read.
+- New `tasks.task` check: fails when the project has a `Taskfile.yml` or `Taskfile.yaml` and `task` is not installed. The Taskfile is never read.
 - New `node.corepack` check: when `package.json` `packageManager` names pnpm or Yarn, warns if Corepack is missing or the manager is not on PATH (`corepack enable`). Corepack is never run to change anything; the raw `packageManager` value is never reported.
 
 ## 1.3.0 - 2026-11-04
