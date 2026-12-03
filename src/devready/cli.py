@@ -21,7 +21,7 @@ EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_INTERNAL = 0, 1, 2, 3
 EXIT_CODES = """exit codes (check):
   0  no blocking failures
   1  a project requirement is not met
-  2  invalid usage
+  2  invalid usage or unusable --policy file
   3  internal error"""
 
 
@@ -277,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
         print(sarif_projects(projects, _sarif_base(args.project)))
     else:
         print(_sections_text(projects, args.quiet, _width(), _use_color()))
+    if policy_error:  # CI must not pass unenforced, whatever --only/--skip/--baseline hide
+        return EXIT_USAGE
     if regressed is not None:  # with a baseline only a new or worse FAIL breaks the build
         return EXIT_FAILED if regressed else EXIT_OK
     return EXIT_FAILED if any(r.status is Status.FAIL for r in results) else EXIT_OK
