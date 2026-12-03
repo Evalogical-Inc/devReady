@@ -29,6 +29,34 @@ def test_satisfies(ver, spec, want):
     assert satisfies(parse_version(ver), spec) is want
 
 
+@pytest.mark.parametrize(
+    "ver,spec,want",
+    [
+        ("1.2.0", "~1.2", True),
+        ("1.2.99", "~1.2", True),
+        ("1.3.0", "~1.2", False),
+        ("1.1.99", "~1.2", False),
+        ("1.2.2", "~1.2.3", False),
+        ("1.2.4", "~1.2.3", True),
+        ("1.3.0", "~1.2.3", False),
+        ("1.9.0", "~1", True),
+        ("2.0.0", "~1", False),
+        ("0.3.0", "~0.2", False),
+        ("1.3.0", "~1.2.x", False),
+        ("1.3.0", "~=1.2", True),
+        ("1.3.0", "~=1.2.0", False),
+    ],
+)
+def test_tilde_and_compatible_release_bounds(ver, spec, want):
+    assert satisfies(parse_version(ver), spec) is want
+
+
+def test_node_engines_tilde_rejects_next_minor(tmp_path):
+    (tmp_path / "package.json").write_text(json.dumps({"engines": {"node": "~20.11"}}))
+    results = {r.check_id: r for r in check_project(tmp_path, "20.12.0", None)}
+    assert results["project.node.engines"].status is Status.FAIL
+
+
 def test_project_mismatch_and_no_echo(tmp_path):
     (tmp_path / "package.json").write_text(json.dumps({"engines": {"node": ">=22"}}))
     (tmp_path / "pyproject.toml").write_text('[project]\nrequires-python = ">=3.10"\n')

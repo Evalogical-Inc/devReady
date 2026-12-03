@@ -1,7 +1,7 @@
 """Tiny version/range matcher for npm-style (engines) and PEP 440-style (requires-python) specs.
 
 ponytail: handles >=,>,<=,<,==,!=,^,~,~= and bare/partial versions, joined by space/comma (AND)
-or `||` (OR). Ignores pre-releases and `~1.2` vs `~=1.2` differences.
+or `||` (OR). Ignores pre-releases.
 Anything it cannot fully parse returns None ("could not evaluate"); upgrade to `packaging`
 only if real projects hit this.
 """
@@ -47,7 +47,9 @@ def _term_ok(ver: Version, op: str, want: Version) -> bool:
         k = next((i + 1 for i, part in enumerate(want) if part), n)
         return _pad(ver) >= _pad(want) and _pad(ver)[:k] == want[:k]
     if op in ("~", "~="):
-        k = max(n - 1, 1)
+        # npm tilde fixes the minor when specified; PEP 440 compatible release
+        # fixes all specified components except the last (~1.2 != ~=1.2).
+        k = min(n, 2) if op == "~" else max(n - 1, 1)
         return _pad(ver) >= _pad(want) and ver[:k] == want[:k]
     a, b = _pad(ver), _pad(want)
     return {">=": a >= b, ">": a > b, "<=": a <= b, "<": a < b}[op]
