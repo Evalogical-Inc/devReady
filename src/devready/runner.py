@@ -11,6 +11,7 @@ from devready.checks.policy import check_policy
 from devready.checks.project import check_project
 from devready.checks.python_check import check_python
 from devready.checks.runtimes import check_runtimes
+from devready.checks.tasks import check_tasks
 from devready.checks.tools import TOOLS, check_tool
 from devready.models import Result
 from devready.workspace import MAX_PACKAGES, discover_packages
@@ -50,7 +51,7 @@ def project_checks(
     node = versions.get("node")
     results = [py_result, *machine, *check_project(root, node, py_version)]
     results += check_runtimes(root) + check_health(root)
-    results += check_docker(root) + check_platform(root)
+    results += check_docker(root) + check_platform(root) + check_tasks(root)
     results += [cfg_error] if cfg_error else check_config(cfg, node, py_version)
     if policy:
         results += check_policy(policy, (py_result, py_version), {} if probed is None else probed)
