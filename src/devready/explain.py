@@ -91,4 +91,5 @@ EXPLANATIONS = {
     "tasks.make": "make runs the project's Makefile. Checked only when a Makefile exists; the Makefile itself is never read. On Windows install make with Chocolatey, Scoop or use WSL.",
     "tasks.just": "just runs the project's justfile recipes. Checked only when a justfile exists; the justfile itself is never read.",
     "tasks.task": "Task (go-task) runs the project's Taskfile recipes. Checked only when a Taskfile.yml or Taskfile.yaml exists; the Taskfile itself is never read.",
+    "node.corepack": "Corepack provides the pnpm or Yarn version that package.json packageManager pins. Checked only when packageManager names pnpm or yarn. DevReady never runs corepack enable: it warns when the manager is not on PATH (run corepack enable) or when neither Corepack nor the manager is installed. npm and Bun are not Corepack managers.",
 }

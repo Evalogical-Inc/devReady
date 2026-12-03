@@ -20,6 +20,7 @@ With `--recursive` the ids are the same; each result is listed under the package
 | `git.version` | Git is needed to clone, branch and commit. Install: https://git-scm.com/downloads |
 | `go.version` | Go toolchain; checked only when the project has a go.mod or a golang line in .tool-versions. |
 | `java.version` | Java runtime; checked only when the project pins it (.java-version, .sdkmanrc or .tool-versions). |
+| `node.corepack` | Corepack provides the pnpm or Yarn version that package.json packageManager pins. Checked only when packageManager names pnpm or yarn. DevReady never runs corepack enable: it warns when the manager is not on PATH (run corepack enable) or when neither Corepack nor the manager is installed. npm and Bun are not Corepack managers. |
 | `node.version` | Node.js runs JavaScript tooling. Many projects pin a version; see project.node.* checks. |
 | `npm.version` | npm installs JavaScript dependencies and ships with Node.js. |
 | `php.version` | PHP runtime; checked only when composer.json or .tool-versions declares it. |
