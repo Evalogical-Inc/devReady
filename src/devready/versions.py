@@ -65,3 +65,11 @@ def satisfies(version: Version, spec: str) -> bool | None:
             return None
         results.append(all(_term_ok(ver, m.group(1) or "", _parts(m.group(2))) for m in terms))
     return any(results)
+
+
+def safe_token(text: object, pattern: str) -> re.Match | None:
+    """Full match of `pattern` against `text`, or None (also for non-strings).
+
+    Callers report only what this returned, never the raw input.
+    """
+    return re.fullmatch(pattern, text) if isinstance(text, str) else None
