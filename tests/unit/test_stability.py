@@ -49,6 +49,7 @@ def test_full_project_validates_and_never_echoes(tmp_path, capsys):
         ".tool-versions": f"golang {HOSTILE}\nruby {HOSTILE}\n",
         ".devready.json": json.dumps({"require": {"node": ">=1"}, "env": ["DEVREADY_NOPE"]}),
         "setup.py": "",
+        ".gitattributes": f"*.bin filter=lfs # {HOSTILE}\n",
     }
     for name, text in files.items():
         (tmp_path / name).write_text(text)
