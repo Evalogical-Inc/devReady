@@ -27,6 +27,8 @@ def _report(path: Path) -> dict:
 
 
 def _statuses(results: list) -> dict[str, Status]:
+    if not isinstance(results, list):
+        raise ValueError("results must be an array")
     return {
         r["check_id"]: Status(r["status"])
         for r in results
@@ -45,7 +47,10 @@ def load_baseline(path: Path) -> dict[str, Status] | None:
 def load_project_baselines(path: Path) -> dict[str, dict[str, Status]] | None:
     """package path -> (check_id -> status) from a saved `check --recursive --format json`."""
     try:
-        return {p["path"]: _statuses(p["results"]) for p in _report(path)["projects"]}
+        projects = _report(path)["projects"]
+        if not isinstance(projects, list):
+            raise ValueError("projects must be an array")
+        return {p["path"]: _statuses(p["results"]) for p in projects}
     except (ValueError, KeyError, TypeError):
         return None
 
