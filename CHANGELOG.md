@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New `devready diff REFERENCE.json ACTUAL.json`: compares two saved `check --format json` reports (plain or `--recursive`) and lists only the checks that differ (regression, improvement, now/not evaluated, new, missing, details differ). Exit 1 on a new or worse failure like `--baseline`, 2 for unreadable or mismatched files. Prints only check ids, statuses and fixed words, never summary text from the files. Reads files only; `check` and `--baseline` are unchanged.
 - `check` now exits `2` when the `--policy` (or `DEVREADY_POLICY`) file is missing or invalid, even if `--only`, `--skip` or `--baseline` hide the `policy.file` result.
 - New `devready check --policy FILE` (also `fix --plan`; or set `DEVREADY_POLICY`) applies an org policy file (`policy_version` 1 with `require`, `skip`, `env`) on top of each project's `.devready.json`, and to every package with `--recursive` (#44). New ids `policy.<tool>.require`, `policy.env.required` and `policy.file`. A required tool that is not installed fails; one whose version cannot be read is `skip` (not evaluated). A repo's `.devready.json` `skip` cannot hide `policy.*` results. Local paths only, URLs are never fetched. Without the flag nothing changes.
 - GitHub Action `policy` input, `devready init --policy` (prints a starter policy file), and a guide: [Using DevReady across an organization](docs/org-policy.md) (#44).
