@@ -36,13 +36,13 @@ Principles: read-only, local-first, zero runtime dependencies, Python >= 3.10, n
 
 **Quality**
 - [x] Real-tool runtime tests on CI (`tests/integration/test_runtimes_real.py`), including pnpm and Bun (installed in the CI job).
-- [x] GitHub Action runs on Ubuntu/Windows/macOS in CI (pass, fail and baseline fixtures). Not covered: `sarif` and multi-id `only`/`skip`.
+- [x] GitHub Action runs on Ubuntu/Windows/macOS in CI (pass, fail, baseline and SARIF fixtures, plus multi-id `only`/`skip` with JSON assertions).
 - [x] macOS/Linux compiler lookup runs for real on GitHub's Ubuntu and macOS runners (`tests/integration/`). Not covered: a machine *without* a toolchain, and Windows warning branches on a locked-down machine.
 
 ## Team features
 
 - [x] Monorepo `--recursive` (#43): workspace discovery, machine-wide checks once and project checks per package, every output format, `--baseline`, Action `recursive` input, MCP `recursive` argument.
-- [ ] Org `--policy` file (#44). Next; it can apply to every package `--recursive` finds.
+- [x] Org `--policy` file (#44): `devready check --policy FILE` (or `DEVREADY_POLICY`), applied to every package with `--recursive`.
 - [ ] VS Code extension (#45).
 
 The Docker checks from the same plan have shipped. Design and PR breakdown: [docs/plans/features-5-8.md](docs/plans/features-5-8.md).

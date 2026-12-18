@@ -13,12 +13,65 @@ from pathlib import Path
 from devready.checks.project import _compare, _read
 from devready.checks.tools import check_tool
 from devready.models import Result, Status
-from devready.versions import parse_version
+from devready.versions import SAFE_SPEC, parse_version
 
 
 def _first_version(text: str) -> str | None:
     m = re.search(r"\d+(?:\.\d+){0,2}", text.strip().split("\n", 1)[0])
     return m.group() if m else None
+
+
+def _sdkman(name: str) -> Callable[[str], str | None]:
+    def extract(text: str) -> str | None:
+        match = re.search(
+            rf"^[ \t]*{re.escape(name)}[ \t]*=[ \t]*([0-9]+(?:\.[0-9]+){{0,2}})"
+            r"(?:-[A-Za-z0-9][A-Za-z0-9._-]*)?[ \t]*(?:#[^\r\n]*)?\r?$",
+            text,
+            re.M,
+        )
+        return match.group(1) if match else None
+
+    return extract
+
+
+def _composer_php(text: str) -> str | None:
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    requirements = data.get("require") if isinstance(data, dict) else None
+    spec = requirements.get("php") if isinstance(requirements, dict) else None
+    return spec if isinstance(spec, str) and SAFE_SPEC.fullmatch(spec) else None
+
+
+def _pubspec_sdk(text: str) -> str | None:
+    in_environment = False
+    child_indent = None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if not in_environment:
+            if re.fullmatch(r"environment:[ \t]*(?:#.*)?", line):
+                in_environment = True
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent == 0:
+            break
+        if child_indent is None:
+            child_indent = indent
+        if indent != child_indent:
+            continue
+        match = re.fullmatch(r"sdk:[ \t]*(.*)", stripped)
+        if not match:
+            continue
+        spec = match.group(1).split("#", 1)[0].strip()
+        if spec.startswith(("'", '"')):
+            if len(spec) < 2 or spec[-1] != spec[0]:
+                return None
+            spec = spec[1:-1]
+        return spec if SAFE_SPEC.fullmatch(spec) else None
+    return None
 
 
 def _go_mod(text: str) -> str | None:
@@ -67,13 +120,24 @@ def _pkg_manager(name: str) -> Callable[[str], str | None]:
 
 # key -> (title, exe, version args, docs, .tool-versions name, [(id, file, extractor, miss)])
 RUNTIMES: dict[str, tuple] = {
+    "terraform": ("Terraform", "terraform", ("version",),
+              "https://developer.hashicorp.com/terraform/install", "terraform",
+              [("project.terraform.pin", ".terraform-version", _first_version, Status.WARN)]),
+    "deno": ("Deno", "deno", ("--version",),
+              "https://docs.deno.com/runtime/getting_started/installation/", "deno",
+              [("project.deno.pin", ".dvmrc", _first_version, Status.WARN)]),
+    "php": ("PHP", "php", ("--version",), "https://www.php.net/downloads.php", "php",
+              [("project.php.composer", "composer.json", _composer_php, Status.FAIL)]),
+    "dart": ("Dart", "dart", ("--version",), "https://dart.dev/get-dart", "dart",
+              [("project.dart.pubspec", "pubspec.yaml", _pubspec_sdk, Status.FAIL)]),
     "go": ("Go", "go", ("version",), "https://go.dev/doc/install", "golang",
            [("project.go.mod", "go.mod", _go_mod, Status.FAIL)]),
     "ruby": ("Ruby", "ruby", ("--version",), "https://www.ruby-lang.org/en/downloads/", "ruby",
              [("project.ruby.pin", ".ruby-version", _first_version, Status.WARN),
               ("project.ruby.gemfile", "Gemfile", _gemfile, Status.WARN)]),
     "java": ("Java", "java", ("-version",), "https://adoptium.net/", "java",
-             [("project.java.pin", ".java-version", _first_version, Status.WARN)]),
+             [("project.java.pin", ".java-version", _first_version, Status.WARN),
+              ("project.java.sdkman", ".sdkmanrc", _sdkman("java"), Status.WARN)]),
     "rust": ("Rust", "rustc", ("--version",), "https://rustup.rs/", "rust",
              [("project.rust.toolchain", "rust-toolchain.toml", _rust, Status.WARN),
               ("project.rust.toolchain", "rust-toolchain", _rust, Status.WARN)]),
