@@ -157,3 +157,18 @@ def test_round_trip_with_real_check(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "project.env.required" in out and "improvement" in out
     assert main(["diff", str(tmp_path / "me.json"), str(tmp_path / "ci.json")]) == 1
+
+
+def test_hostile_report_shapes_exit_two(tmp_path, capsys):
+    good = _save(tmp_path / "good.json", [_res("a.b", "pass")])
+    for name, text in {
+        "deep": "[" * 200_000,
+        "dict": '{"schema_version": 1, "results": {}}',
+        "projects": '{"schema_version": 1, "projects": {}}',
+    }.items():
+        bad = tmp_path / f"{name}.json"
+        bad.write_text(text)
+        assert main(["diff", str(good), str(bad)]) == 2, name
+        assert main(["check", "--only", "disk", "--baseline", str(bad)]) == 2, name
+    newline_id = _save(tmp_path / "nl.json", [_res("a.b\n", "fail")])
+    assert load_report(newline_id) == (False, {"": {}})

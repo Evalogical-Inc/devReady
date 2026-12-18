@@ -20,7 +20,10 @@ _RANK = {Status.PASS: 0, Status.SKIP: 0, Status.WARN: 1, Status.ERROR: 2, Status
 def _report(path: Path) -> dict:
     """A v1 report; raises ValueError/KeyError/TypeError when the file is not one."""
     text = _read(path)
-    data = json.loads(text) if text else None
+    try:
+        data = json.loads(text) if text else None
+    except RecursionError:  # deeply nested file
+        raise ValueError("not a report") from None
     if data["schema_version"] != 1:
         raise ValueError("not schema_version 1")
     return data
@@ -67,10 +70,12 @@ def diff(results: list[Result], base: dict[str, Status]) -> tuple[list[Result], 
 
 def _entries(results: list) -> dict[str, tuple[Status, str]]:
     """check_id -> (status, summary); entries with an invalid id are dropped."""
+    if not isinstance(results, list):
+        raise ValueError("results must be an array")
     out = {}
     for r in results:
         cid = r["check_id"]
-        if isinstance(cid, str) and _ID.match(cid):
+        if isinstance(cid, str) and _ID.fullmatch(cid):  # printed, so no trailing newline
             summary = r["summary"] if isinstance(r["summary"], str) else ""
             out[cid] = (Status(r["status"]), summary)
     return out
@@ -85,6 +90,8 @@ def load_report(path: Path) -> tuple[bool, dict[str, dict[str, tuple[Status, str
     try:
         data = _report(path)
         if "projects" in data:
+            if not isinstance(data["projects"], list):
+                raise ValueError("projects must be an array")
             return True, {str(p["path"]): _entries(p["results"]) for p in data["projects"]}
         return False, {"": _entries(data["results"])}
     except (ValueError, KeyError, TypeError):
