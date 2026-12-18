@@ -20,6 +20,7 @@
 - New `node.corepack` check: when `package.json` `packageManager` names pnpm or Yarn, warns if Corepack is missing or the manager is not on PATH (`corepack enable`). Corepack is never run to change anything; the raw `packageManager` value is never reported.
 - New `git.lfs` check: fails when `.gitattributes` has a `filter=lfs` line and `git-lfs` is not installed. Only the root `.gitattributes` is read and no line is reported.
 - New `git.hooks` check: warns when the project has a `.pre-commit-config.yaml` but no git hook is installed (run `pre-commit install`). Uses the hooks directory git reports, so `core.hooksPath` and worktrees work. The config file is never reported.
+- Install with Homebrew on macOS and Linux: `brew install evalogical-inc/tap/devready` (#31). The formula lives in `Evalogical-Inc/homebrew-tap`, is built from the PyPI release, and is bumped by a PR the `homebrew` job in `publish.yml` opens after each release. DevReady itself is unchanged.
 
 ## 1.3.0 - 2026-11-04
 - Fix: `python.version` now checks the Python a developer gets in the project (`.venv`/`venv`, else the first `python` on PATH) instead of the interpreter running DevReady, which under pipx is its own isolated environment. The result names the interpreter (`3.12.1 found (.venv\Scripts\python.exe)`), and Python pin checks use the same version. The check can now warn or error (no Python found, broken venv) where it used to always pass (#34).
