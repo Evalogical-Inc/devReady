@@ -29,7 +29,8 @@ export const WATCHED = new Set([
 ]);
 
 export function isWatched(fileName: string): boolean {
-  return WATCHED.has(path.basename(fileName));
+  // Split on both separators, so the result does not depend on the platform.
+  return WATCHED.has(fileName.split(/[\\/]/).pop() ?? "");
 }
 
 /**
