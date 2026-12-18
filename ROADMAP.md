@@ -12,8 +12,9 @@ Principles: read-only, local-first, zero runtime dependencies, Python >= 3.10, n
 ## After 1.0 (backlog, all additive, so 1.x minors)
 
 **Runtimes and pins**
-- [ ] `uv` / `pip` (needs a pin file to compare against).
-- [ ] `pom.xml` / `build.gradle` Java targets.
+- [x] `uv` from `uv.lock` or `required-version` (#63).
+- [ ] `pip` (needs a pin file to compare against).
+- [x] `pom.xml` / `build.gradle` Java targets (#59, #62; literal declarations only).
 - [x] `Gemfile` ruby version (#13; literal pins only, Gemfile code is never executed).
 - [x] Table-drive the Node/Python pins in `project.py` (`PINS`), like `checks/runtimes.py`.
 
@@ -30,9 +31,9 @@ Principles: read-only, local-first, zero runtime dependencies, Python >= 3.10, n
 - [x] Text output readability: column alignment, wrapping, summary line (#12).
 
 **Distribution**
-- [ ] Homebrew tap: `brew install evalogical-inc/tap/devready` (#31).
+- [x] Homebrew tap: `brew install evalogical-inc/tap/devready` (#31, see the README).
 - [x] pre-commit hook, `.pre-commit-hooks.yaml` (#32, unreleased; see the README).
-- [ ] Standalone binaries (no design yet).
+- [ ] Standalone binaries (#60): PyInstaller builds for Windows x64, macOS arm64/x64 and Linux x64 with checksums. Ticked once a release ships them.
 
 **Quality**
 - [x] Real-tool runtime tests on CI (`tests/integration/test_runtimes_real.py`), including pnpm and Bun (installed in the CI job).
@@ -42,15 +43,20 @@ Principles: read-only, local-first, zero runtime dependencies, Python >= 3.10, n
 ## Team features
 
 - [x] Monorepo `--recursive` (#43): workspace discovery, machine-wide checks once and project checks per package, every output format, `--baseline`, Action `recursive` input, MCP `recursive` argument.
-- [ ] Org `--policy` file (#44): `devready check --policy FILE` (or `DEVREADY_POLICY`) is done, applied to every package with `--recursive`. To do: Action `policy` input, `init --policy`, org guide.
+- [x] Org `--policy` file (#44): `devready check --policy FILE` (or `DEVREADY_POLICY`), applied to every package with `--recursive`; Action `policy` input, `init --policy`, [guide](docs/org-policy.md).
 - [ ] VS Code extension (#45).
+- [x] `devready export`: one run, several report formats written to a directory you name.
+- [x] `devready score`: a 0-100 readiness score and SVG badge (public formula, no per-category weights).
+- [x] `devready init --from-ci`: fill `require` from a GitHub Actions workflow (GitHub Actions only; other CI systems can follow).
+- [x] `devready generate`: print proposed pin files from this machine (print-only; `--write` would need a maintainer decision).
+- [x] `devready diff`: compare two saved JSON reports, for example CI against a laptop.
 
 The Docker checks from the same plan have shipped. Design and PR breakdown: [docs/plans/features-5-8.md](docs/plans/features-5-8.md).
 
 ## Decided against
 
 - A separate `doctor` command (`check` + `explain` covers it).
-- A `details` result field, `--watch`, or DevReady writing any file (`init` and `--baseline` print or read only). Adding a result field needs `schema_version: 2`.
+- A `details` result field, `--watch`, or DevReady writing any file other than the report files `devready export` creates on request (`init` and `--baseline` print or read only). Adding a result field needs `schema_version: 2`.
 - Executing project code or installing software.
 
 ## Opt-in only (needs a design review first)

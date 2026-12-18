@@ -155,3 +155,15 @@ def check_policy(
                 Result(cid, title, Status.PASS, f"policy: all {len(wanted)} variables are set")
             )
     return out
+
+
+# Starter for `devready init --policy`: realistic minimums, so it is a usable example.
+TEMPLATE = json.dumps(
+    {
+        "policy_version": 1,
+        "require": {"node": ">=20", "python": ">=3.11", "git": ">=2.40"},
+        "skip": [],
+        "env": [],
+    },
+    indent=2,
+)

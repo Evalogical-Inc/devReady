@@ -51,5 +51,5 @@ The check is read-only and also reports which Python it used, so an agent starti
 ## What's next
 
 - Run `devready check` on a machine with real Docker: the Docker and WSL checks shipped in 1.3.0 have only been tested against mocked output.
-- Next feature: the org `--policy` file (#44), which should apply to every package `--recursive` finds. The VS Code extension (#45) can go in parallel.
-- After the next release, add a `recursive: true` step to the `action` job in `ci.yml` (it installs the published package, so it cannot test the input before then).
+- Next feature: the VS Code extension (#45).
+- After the next release, add `recursive: true` and `policy:` steps to the `action` job in `ci.yml` (it installs the published package, so it cannot test those inputs before then).

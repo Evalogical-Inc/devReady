@@ -67,7 +67,7 @@ No changes were made to your system.
 | | |
 |---|---|
 | 🎯 **Project-aware** | Reads what *your project* declares (`.nvmrc`, `.node-version`, `.python-version`, `package.json` engines, `pyproject.toml` requires-python) and compares it to what is installed. Not just "is Node installed?" |
-| 🔒 **Read-only by design** | Never installs, edits or deletes. Never prints env values. No network. No telemetry. |
+| 🔒 **Read-only by design** | Never installs, edits or deletes. The only files it ever writes are the reports you ask for with `devready export`. Never prints env values. No network. No telemetry. |
 | 🤖 **Agent-ready** | Stable, versioned [JSON schema](docs/schema.json), a Claude Code plugin, an MCP server and `AGENTS.md`. Agents check first instead of guessing. |
 | 🛡️ **Prompt-injection safe** | Output contains only parsed versions and fixed text, never raw file or command output, so a hostile `package.json` can't smuggle instructions to your agent (tested). |
 | 📦 **Zero dependencies** | Pure Python standard library. Installs in a second, runs anywhere Python 3.10+ does. |
@@ -103,6 +103,22 @@ From [Homebrew](https://brew.sh/) on macOS and Linux:
 brew install evalogical-inc/tap/devready
 ```
 
+**Standalone binary (no Python, Node or `uv` needed).** Each release attaches an archive per platform to the [GitHub release](https://github.com/Evalogical-Inc/devReady/releases/latest), with a `SHA256SUMS` file: `windows-x64`, `macos-arm64`, `macos-x64` and `linux-x64`. It is the same package and behaves the same (output, exit codes and check ids are unchanged); it just carries its own interpreter.
+
+```bash
+# macOS/Linux (replace VERSION and TARGET, e.g. 1.4.0 and linux-x64)
+curl -LO https://github.com/Evalogical-Inc/devReady/releases/download/vVERSION/devready-VERSION-TARGET.tar.gz
+curl -LO https://github.com/Evalogical-Inc/devReady/releases/download/vVERSION/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS      # macOS: shasum -a 256 -c SHA256SUMS --ignore-missing
+tar xzf devready-VERSION-TARGET.tar.gz && ./devready-VERSION-TARGET/devready check
+
+# Windows (PowerShell): download devready-VERSION-windows-x64.zip, then
+Get-FileHash devready-VERSION-windows-x64.zip -Algorithm SHA256   # compare with SHA256SUMS
+Expand-Archive devready-VERSION-windows-x64.zip . ; .\devready-VERSION-windows-x64\devready.exe check
+```
+
+The binaries are built in public CI from the tagged source and are not code-signed yet. On macOS the first run may need `xattr -d com.apple.quarantine ./devready`; Windows SmartScreen may warn about an unrecognised app; and some antivirus tools flag any executable made with PyInstaller. Verify the checksum, and if your security tool blocks the file use `pipx` or `uvx` above instead.
+
 No Python tooling yet (for example a JavaScript-only machine)? `uv` installs without Python, and `uvx` then runs DevReady with no further setup:
 
 ```bash
@@ -135,13 +151,21 @@ devready explain docker.daemon    # what a check means and how to fix it
 devready check --format junit     # or sarif, for CI
 devready check --only project --skip project.ports   # filter by id or prefix
 devready fix --plan               # suggested steps only; never runs them
+devready export --output-dir reports   # run once, write report.json, report.sarif, report.junit.xml
+devready score                    # one 0-100 readiness number (formula below); --badge, --format json, --min N
+devready generate                 # propose .nvmrc, .python-version, .devready.json from this machine (prints only)
 devready check --policy org.json  # also apply an org policy file (see below)
 devready check --format json > baseline.json   # save a snapshot (commit it for a team baseline)
 devready check --baseline baseline.json          # show only what changed; fail only on new/worse failures
+devready diff ci.json mine.json   # compare two saved reports (CI vs this machine); reads files only
 devready init > .devready.json    # optional config: skip ids, require node/python, required env names
+devready init --from-ci .github/workflows/ci.yml > .devready.json   # take node/python versions from CI
+devready init --policy > org.json # starter org policy file
 devready mcp                      # run as an MCP server over stdio
 devready --version
 ```
+
+**Works in CI, fails on my machine?** Save a report on each machine (`devready check --format json > mine.json`), then run `devready diff ci.json mine.json`. It lists only the checks that differ, exits `1` on a new or worse failure, and prints only check ids and statuses, never text from the files.
 
 | Exit code | Meaning |
 |---|---|
@@ -200,6 +224,30 @@ devready check --recursive --quiet  # only packages with something to report
 - **Exit code** `1` when any package has a `fail`.
 - **Limits:** at most 200 packages (stderr says when more were found). Only folder names made of letters, digits and `_ . @ + -` count, symlinks are never followed, and negated patterns (`!**/test/**`) are ignored.
 
+### Readiness score
+
+`devready score` turns a check run into one number, for dashboards, classrooms and a README badge.
+
+- **Formula:** every evaluated check counts equally: `pass` = 1, `warn` = 0.5, `fail` = 0. Score = `round(100 * points / evaluated)` (halves round up).
+- **Not evaluated:** `skip` and `error` mean DevReady could not tell, so they are left out and reported separately, never counted as passing. If nothing was evaluated the score is `n/a`, never 100.
+- **Options:** `--format json` ([`docs/schema-score.json`](docs/schema-score.json); the `check` JSON is unchanged), `--badge` prints a static SVG (fixed template, no external references), `--min N` exits `1` when the score is below `N` (or `n/a`), for CI gates. Without `--min` the exit code is `0`. `--only`, `--skip` and `--project` work as in `check`.
+- **Caveat:** one number hides detail. A `fail` on a check you do not need lowers it the same as one you do, and it says nothing about which checks matter. Use `devready check` for the details.
+### Use the versions your CI already uses
+
+`devready init --from-ci .github/workflows/ci.yml` prints a `.devready.json` whose `require` matches the workflow's `node-version` and `python-version` (for example `20` becomes `>=20`). Like `devready init` it only prints: JSON goes to stdout (so `> .devready.json` works) and notes about anything it could not read go to stderr.
+
+It reads simple `key: value` lines (the standard library has no YAML parser), never runs anything, and **does not guess**. These are reported as "could not read" instead:
+
+- version matrices and lists, and `${{ ... }}` expressions (for example `python-version: ${{ matrix.python }}`)
+- aliases such as `lts/*` or `latest`
+- values that differ between jobs
+- `node-version-file: .nvmrc` and `python-version-file:` (reported as "already pinned by that file")
+- reusable workflows (`uses: org/repo/.github/workflows/x.yml`): their versions are not read
+
+Only GitHub Actions workflows are supported. Review the output before committing it.
+### No pin files yet? Bootstrap them
+
+On a machine where the project works, run `devready generate`. It prints a proposed `.nvmrc` (Node major, for example `22`), `.python-version` (Python `major.minor`, for example `3.12`) and a `.devready.json` whose `require` matches them. Files that already exist are listed as "already exists, not replaced" and are never read or changed. DevReady writes nothing: create the files you want with the values shown, **review them first** (they record this one machine's versions), commit them, then everyone gets `devready check` against the same pins.
 ### Org policy file
 
 One file can set the minimum toolchain for every repository, instead of copying the same rules into each `.devready.json`:
@@ -223,12 +271,14 @@ devready check --policy org-policy.json --recursive  # applies to every package
 - **Precedence:** policy results can't be hidden by a repo's `.devready.json` `skip`. Both the policy and the project's own `require` must be satisfied.
 - **Safety:** a local file path only; URLs are never fetched (download the file in CI first). An invalid or missing file gives one `policy.file` error; the other checks still run, and `check` exits `2` so CI cannot pass without the policy. Without `--policy` nothing changes.
 
+`devready init --policy` prints a starter file, and the GitHub Action takes a `policy:` input. Full guide: [docs/org-policy.md](docs/org-policy.md).
+
 ## Use it in CI (GitHub Actions)
 
 ```yaml
 - uses: Evalogical-Inc/devReady@v1.3.0
   with:
-    skip: project.ports                  # optional; also: only, format, project, recursive, version
+    skip: project.ports                  # optional; also: only, format, project, recursive, policy, version
 ```
 
 To show findings in GitHub code scanning, save a SARIF report and upload it. Pin findings point at the file that declares the pin (`package.json`, `.nvmrc`, `go.mod`, ...); tool-only findings have no file.
@@ -244,7 +294,7 @@ To show findings in GitHub code scanning, save a SARIF report and upload it. Pin
     sarif_file: devready.sarif
 ```
 
-The job fails when a declared requirement is unmet (`fail`). It installs `devready-cli` from PyPI, so flags added after your installed release (`--only`, `--skip`, junit/sarif, `recursive: true`) need a release that includes them; set `version:` to pin one.
+The job fails when a declared requirement is unmet (`fail`). It installs `devready-cli` from PyPI, so flags added after your installed release (`--only`, `--skip`, junit/sarif, `recursive: true`, `policy:`) need a release that includes them; set `version:` to pin one.
 
 ## Use it with pre-commit
 
@@ -280,6 +330,23 @@ project's `.venv` or `venv` Python first; without one, it uses Python on PATH, w
 pre-commit sets to include the hook environment. To check a specific project Python,
 create its virtual environment before running the hook. To run before commits instead, set
 `stages: [pre-commit]` on the hook and install with `--hook-type pre-commit`.
+
+## Use it in VS Code
+
+The [`vscode/`](vscode/) folder holds a VS Code extension (not published to a marketplace yet,
+see #45). It shows `DevReady: ✓` / `2 warn` / `1 fail` in the status bar, puts a diagnostic on
+the pin file that is not satisfied (Problems panel), re-runs when you save a pin file, and adds
+`DevReady: Check`, `Explain…` and `Show fix plan` commands. It is read-only: it shows a fix plan
+but never runs it, sends no telemetry, and is disabled in untrusted workspaces.
+
+Until it is published, build and install it from a checkout (Node 18+; needs `devready` on PATH):
+
+```bash
+cd vscode
+npm ci
+npm run package
+code --install-extension devready.vsix
+```
 
 ## Add the badge
 
@@ -326,7 +393,7 @@ See [docs/security.md](docs/security.md) for the model, [docs/versioning.md](doc
 
 ## Limitations
 
-- Checks today: Python, Git (+ identity set), Node.js, npm, project pins (`.nvmrc`, `.node-version`, `.python-version`, `.tool-versions`, `package.json` engines, `pyproject.toml` requires-python), `.env.example` vs `.env` key names, Docker CLI + daemon, compose file validity and image platform (arm64 vs amd64) mismatch (only when the project has a Dockerfile/compose file), free disk space, Windows long paths, PowerShell policy, line endings, WSL version and Docker Desktop engine, macOS/Linux build tools, and (only when the project declares them) Go, Ruby, Java, Rust, .NET, pnpm, Yarn, Bun, Terraform and Deno pins, PHP and Dart requirements, `.env` not git-ignored, `node_modules` vs lockfile, Corepack when `packageManager` names pnpm or Yarn, declared ports already in use, `make` when a Makefile exists, `just` when a justfile exists, and `task` when a Taskfile exists.
+- Checks today: Python, Git (+ identity set), Node.js, npm, project pins (`.nvmrc`, `.node-version`, `.python-version`, `.tool-versions`, `package.json` engines, `pyproject.toml` requires-python), `.env.example` vs `.env` key names, Docker CLI + daemon, compose file validity and image platform (arm64 vs amd64) mismatch (only when the project has a Dockerfile/compose file), free disk space, Windows long paths, PowerShell policy, line endings, WSL version and Docker Desktop engine, macOS/Linux build tools, and (only when the project declares them) Go, Ruby, Java, Rust, .NET, pnpm, Yarn, Bun, Terraform and Deno pins, PHP and Dart requirements, the Java target in `pom.xml` or `build.gradle(.kts)`, uv when `uv.lock` or a uv `required-version` exists, `.env` not git-ignored, `node_modules` vs lockfile, Corepack when `packageManager` names pnpm or Yarn, declared ports already in use, `make` when a Makefile exists, `just` when a justfile exists, `task` when a Taskfile exists, Git LFS when `.gitattributes` uses it, and the pre-commit git hook when a pre-commit config exists.
 - The version-range matcher covers common npm/PEP 440 syntax; pre-releases and exotic ranges report `skip` rather than guess.
 - The Python version compared is the project's (`.venv`/`venv`, else the first `python` on PATH), and the result names the interpreter checked. DevReady does not look at other virtualenv locations (poetry, conda, pyenv shims).
 
@@ -339,11 +406,11 @@ See [docs/security.md](docs/security.md) for the model, [docs/versioning.md](doc
 - [x] Docker compose validity, image platform, Docker Desktop engine
 - [x] Exact version-switch commands in suggestions (first: `fnm`)
 - [x] Monorepo `--recursive` (#43)
-- [ ] Org `--policy` file (#44): CLI flag done; Action `policy` input, `init --policy` and org guide to do
+- [x] Org `--policy` file (#44)
 - [ ] VS Code extension (#45) (see [ROADMAP.md](ROADMAP.md))
 - [x] pre-commit hook (#32)
 - [ ] Homebrew tap (#31)
-- [ ] Standalone binaries
+- [ ] Standalone binaries (#60; build and release job added, ticked once a release ships them)
 
 Have a setup problem DevReady should catch? [Open an issue](https://github.com/Evalogical-Inc/devReady/issues/new/choose). Early feedback shapes the roadmap.
 
