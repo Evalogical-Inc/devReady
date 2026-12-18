@@ -18,6 +18,8 @@
 - New `tasks.just` check: fails when the project has a `justfile` (or `Justfile`, `.justfile`) and `just` is not installed. The justfile is never read.
 - New `tasks.task` check: fails when the project has a `Taskfile.yml` or `Taskfile.yaml` and `task` is not installed. The Taskfile is never read.
 - New `node.corepack` check: when `package.json` `packageManager` names pnpm or Yarn, warns if Corepack is missing or the manager is not on PATH (`corepack enable`). Corepack is never run to change anything; the raw `packageManager` value is never reported.
+- New `project.java.maven` check: reads the Java target from `pom.xml` (`maven.compiler.release`, compiler source/target, or the compiler plugin's `<release>`), resolving `${property}` only from the same file, and fails when the installed Java is older. A `.java-version` or `.sdkmanrc` pin still wins (#59).
+- New `project.java.gradle` check: reads `sourceCompatibility`, `targetCompatibility` and Java toolchains from `build.gradle` and `build.gradle.kts` with a literal parse (comments ignored, Groovy/Kotlin never executed) and fails when the installed Java is older. `pom.xml` wins when both declare a target (#62).
 - Install with Homebrew on macOS and Linux: `brew install evalogical-inc/tap/devready` (#31). The formula lives in `Evalogical-Inc/homebrew-tap`, is built from the PyPI release, and is bumped by a PR the `homebrew` job in `publish.yml` opens after each release. DevReady itself is unchanged.
 
 ## 1.3.0 - 2026-11-04
