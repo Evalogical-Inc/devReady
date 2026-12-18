@@ -12,7 +12,8 @@ Principles: read-only, local-first, zero runtime dependencies, Python >= 3.10, n
 ## After 1.0 (backlog, all additive, so 1.x minors)
 
 **Runtimes and pins**
-- [ ] `uv` / `pip` (needs a pin file to compare against).
+- [x] `uv` from `uv.lock` or `required-version` (#63).
+- [ ] `pip` (needs a pin file to compare against).
 - [x] `pom.xml` / `build.gradle` Java targets (#59, #62; literal declarations only).
 - [x] `Gemfile` ruby version (#13; literal pins only, Gemfile code is never executed).
 - [x] Table-drive the Node/Python pins in `project.py` (`PINS`), like `checks/runtimes.py`.

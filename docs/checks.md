@@ -91,6 +91,7 @@ With `--recursive` the ids are the same; each result is listed under the package
 | `project.rust.toolchain` | rust-toolchain(.toml) pins the Rust channel. Named channels such as stable are reported as not evaluated. |
 | `project.terraform.pin` | .terraform-version pins Terraform for this project. A mismatch is a warning. |
 | `project.terraform.tool_versions` | .tool-versions (asdf/mise) pins Terraform for this project. |
+| `project.uv.required` | required-version in uv.toml, or under [tool.uv] in pyproject.toml, says which uv the project needs; uv refuses to run otherwise. uv.toml wins when both exist. A mismatch is a warning. |
 | `project.yarn.pin` | package.json packageManager pins the Yarn version (corepack enable can install it). |
 | `project.yarn.tool_versions` | .tool-versions (asdf/mise) pins Yarn for this project. |
 | `python.version` | The Python a developer gets in the project: .venv/venv if present, else the first python on PATH. The result names the interpreter checked. |
@@ -100,4 +101,5 @@ With `--recursive` the ids are the same; each result is listed under the package
 | `tasks.task` | Task (go-task) runs the project's Taskfile recipes. Checked only when a Taskfile.yml or Taskfile.yaml exists; the Taskfile itself is never read. |
 | `tasks.make` | make runs the project's Makefile. Checked only when a Makefile exists; the Makefile itself is never read. On Windows install make with Chocolatey, Scoop or use WSL. |
 | `terraform.version` | Terraform CLI; checked only when .terraform-version or .tool-versions pins it. |
+| `uv.version` | uv installs Python packages and runs tools. Checked only when the project has a uv.lock, or a required-version for uv in uv.toml or pyproject.toml. A missing uv is a warning, because the project can still be used with pip. |
 | `yarn.version` | Yarn package manager; checked only when package.json packageManager names yarn. |

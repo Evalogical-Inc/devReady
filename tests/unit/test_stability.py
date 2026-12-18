@@ -49,6 +49,7 @@ def test_full_project_validates_and_never_echoes(tmp_path, capsys):
         ".tool-versions": f"golang {HOSTILE}\nruby {HOSTILE}\n",
         ".devready.json": json.dumps({"require": {"node": ">=1"}, "env": ["DEVREADY_NOPE"]}),
         "setup.py": "",
+        "uv.toml": f'required-version = "{HOSTILE}"\n',
         "Makefile": f"all:\n\t{HOSTILE}\n",
         "justfile": f"default:\n  {HOSTILE}\n",
         "Taskfile.yml": f"version: '3'\ntasks:\n  a:\n    cmds:\n      - {HOSTILE}\n",

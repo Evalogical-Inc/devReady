@@ -24,6 +24,7 @@
 - New `tasks.just` check: fails when the project has a `justfile` (or `Justfile`, `.justfile`) and `just` is not installed. The justfile is never read.
 - New `tasks.task` check: fails when the project has a `Taskfile.yml` or `Taskfile.yaml` and `task` is not installed. The Taskfile is never read.
 - New `node.corepack` check: when `package.json` `packageManager` names pnpm or Yarn, warns if Corepack is missing or the manager is not on PATH (`corepack enable`). Corepack is never run to change anything; the raw `packageManager` value is never reported.
+- New `uv.version` and `project.uv.required` checks: when the project has a `uv.lock`, or a uv `required-version` in `uv.toml` or `pyproject.toml`, warn if uv is missing or does not satisfy the range. Projects that declare neither get no new result (#63).
 - New `git.lfs` check: fails when `.gitattributes` has a `filter=lfs` line and `git-lfs` is not installed. Only the root `.gitattributes` is read and no line is reported.
 - New `git.hooks` check: warns when the project has a `.pre-commit-config.yaml` but no git hook is installed (run `pre-commit install`). Uses the hooks directory git reports, so `core.hooksPath` and worktrees work. The config file is never reported.
 - New `project.java.maven` check: reads the Java target from `pom.xml` (`maven.compiler.release`, compiler source/target, or the compiler plugin's `<release>`), resolving `${property}` only from the same file, and fails when the installed Java is older. A `.java-version` or `.sdkmanrc` pin still wins (#59).
