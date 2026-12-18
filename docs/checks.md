@@ -21,7 +21,7 @@ With `--recursive` the ids are the same; each result is listed under the package
 | `git.lfs` | Git LFS stores large files outside the repository. Checked only when .gitattributes has a filter=lfs line (comments ignored, nested .gitattributes not read). Without git-lfs, those files are checked out as small pointer files. |
 | `git.version` | Git is needed to clone, branch and commit. Install: https://git-scm.com/downloads |
 | `go.version` | Go toolchain; checked only when the project has a go.mod or a golang line in .tool-versions. |
-| `java.version` | Java runtime; checked only when the project pins it (.java-version, .sdkmanrc or .tool-versions). |
+| `java.version` | Java runtime; checked only when the project pins it (.java-version, .sdkmanrc, pom.xml, build.gradle or .tool-versions). |
 | `node.corepack` | Corepack provides the pnpm or Yarn version that package.json packageManager pins. Checked only when packageManager names pnpm or yarn. DevReady never runs corepack enable: it warns when the manager is not on PATH (run corepack enable) or when neither Corepack nor the manager is installed. npm and Bun are not Corepack managers. |
 | `node.version` | Node.js runs JavaScript tooling. Many projects pin a version; see project.node.* checks. |
 | `npm.version` | npm installs JavaScript dependencies and ships with Node.js. |
@@ -65,6 +65,8 @@ With `--recursive` the ids are the same; each result is listed under the package
 | `project.env.required` | Variable NAMES listed under env in .devready.json must be set in the environment. Values are never read. |
 | `project.go.mod` | The go directive in go.mod is the minimum Go version. A lower toolchain fails the check. |
 | `project.go.tool_versions` | .tool-versions (asdf/mise) pins Go for this project. |
+| `project.java.gradle` | build.gradle(.kts) declares `sourceCompatibility`, `targetCompatibility`, or a Java toolchain. The installed Java must be at least that version; literal declarations only (Groovy/Kotlin is never executed, comments are ignored). |
+| `project.java.maven` | pom.xml declares the Java release (`maven.compiler.release`, compiler source/target, or the compiler plugin's `release`). The installed Java must be at least that version; `${property}` is resolved only from the same file. |
 | `project.java.pin` | .java-version pins Java for this project (jenv, mise). |
 | `project.java.sdkman` | .sdkmanrc pins Java for SDKMAN. The vendor suffix is ignored; .java-version takes precedence. A mismatch is a warning. |
 | `project.java.tool_versions` | .tool-versions (asdf/mise) pins Java for this project. |

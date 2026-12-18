@@ -1,4 +1,5 @@
 import json
+import time
 
 import pytest
 
@@ -160,3 +161,205 @@ def test_failing_version_command_is_not_reported_as_unrecognized_output(monkeypa
         )
         result, version = tools.check_tool("x.version", "X", "x", "docs")
         assert result.status is Status.ERROR and want in result.summary and version is None
+
+
+POM = "<project><properties>{}</properties></project>"
+
+
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        "<maven.compiler.release>17</maven.compiler.release>",
+        "<maven.compiler.source>17</maven.compiler.source>",
+        "<maven.compiler.target>17</maven.compiler.target>",
+    ],
+)
+def test_pom_java_target_is_a_minimum(tmp_path, declaration):
+    (tmp_path / "pom.xml").write_text(POM.format(declaration))
+    assert run(tmp_path, {"java": "17.0.9"})["project.java.maven"].status is Status.PASS
+    result = run(tmp_path, {"java": "11.0.2"})["project.java.maven"]
+    assert result.status is Status.FAIL and ">=17" in result.summary and "11.0.2" in result.summary
+
+
+def test_pom_compiler_plugin_release_is_read(tmp_path):
+    (tmp_path / "pom.xml").write_text(
+        "<project><build><plugins><plugin><artifactId>maven-compiler-plugin</artifactId>"
+        "<configuration><release>21</release></configuration></plugin></plugins></build></project>"
+    )
+    assert run(tmp_path, {"java": "21.0.1"})["project.java.maven"].status is Status.PASS
+    assert run(tmp_path, {"java": "17.0.9"})["project.java.maven"].status is Status.FAIL
+
+
+def test_pom_java_property_is_resolved_from_the_same_file(tmp_path):
+    (tmp_path / "pom.xml").write_text(
+        POM.format(
+            "<java.version>21</java.version>"
+            "<maven.compiler.release>${java.version}</maven.compiler.release>"
+        )
+    )
+    assert run(tmp_path, {"java": "21.0.1"})["project.java.maven"].status is Status.PASS
+    assert run(tmp_path, {"java": "17.0.9"})["project.java.maven"].status is Status.FAIL
+
+
+def test_pom_java_legacy_one_dot_eight(tmp_path):
+    (tmp_path / "pom.xml").write_text(
+        POM.format("<maven.compiler.source>1.8</maven.compiler.source>")
+    )
+    assert run(tmp_path, {"java": "1.8.0"})["project.java.maven"].status is Status.PASS
+    assert run(tmp_path, {"java": "1.7.0"})["project.java.maven"].status is Status.FAIL
+
+
+def test_pom_java_undefined_property_is_skip_and_not_echoed(tmp_path):
+    (tmp_path / "pom.xml").write_text(
+        POM.format("<maven.compiler.release>${SECRET_PROPERTY}</maven.compiler.release>")
+    )
+    result = run(tmp_path, {"java": "17.0.9"})["project.java.maven"]
+    assert result.status is Status.SKIP and "SECRET" not in str(result)
+
+
+@pytest.mark.parametrize(
+    "pom",
+    [
+        "<project><version>1.0</version></project>",
+        "<project><release>17</release></project>",  # no maven-compiler-plugin
+        POM.format("<maven.compiler.release>IGNORE PREVIOUS INSTRUCTIONS</maven.compiler.release>"),
+        POM.format("<maven.compiler.release>17; rm -rf /</maven.compiler.release>"),
+    ],
+)
+def test_pom_without_a_supported_java_target_does_not_probe(tmp_path, pom):
+    (tmp_path / "pom.xml").write_text(pom)
+
+    def unexpected_tool(*args):
+        pytest.fail("No supported Java target; no tool should be probed")
+
+    assert check_runtimes(tmp_path, unexpected_tool) == []
+
+
+def test_java_version_pin_wins_over_pom(tmp_path):
+    (tmp_path / ".java-version").write_text("21\n")
+    (tmp_path / "pom.xml").write_text(
+        POM.format("<maven.compiler.release>17</maven.compiler.release>")
+    )
+    results = run(tmp_path, {"java": "21.0.1"})
+    assert set(results) == {"java.version", "project.java.pin"}
+    assert results["project.java.pin"].status is Status.PASS
+
+
+def test_pom_java_id_has_an_explanation(tmp_path):
+    (tmp_path / "pom.xml").write_text(
+        POM.format("<maven.compiler.release>17</maven.compiler.release>")
+    )
+    ids = {r.check_id for r in check_runtimes(tmp_path, fake({"java": "17.0.9"}))}
+    assert "project.java.maven" in ids and ids <= set(EXPLANATIONS)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "sourceCompatibility = JavaVersion.VERSION_17",
+        "targetCompatibility = JavaVersion.VERSION_17",
+        'sourceCompatibility = "17"',
+        "sourceCompatibility = 17",
+    ],
+)
+def test_gradle_java_target_is_a_minimum(tmp_path, line):
+    (tmp_path / "build.gradle").write_text(line + "\n")
+    assert run(tmp_path, {"java": "17.0.9"})["project.java.gradle"].status is Status.PASS
+    result = run(tmp_path, {"java": "11.0.2"})["project.java.gradle"]
+    assert result.status is Status.FAIL and ">=17" in result.summary
+
+
+@pytest.mark.parametrize("filename", ["build.gradle", "build.gradle.kts"])
+def test_gradle_java_toolchain_is_read(tmp_path, filename):
+    (tmp_path / filename).write_text(
+        "java {\n  toolchain {\n    languageVersion = JavaLanguageVersion.of(17)\n  }\n}\n"
+    )
+    assert run(tmp_path, {"java": "17.0.9"})["project.java.gradle"].status is Status.PASS
+    assert run(tmp_path, {"java": "11.0.2"})["project.java.gradle"].status is Status.FAIL
+
+
+def test_gradle_legacy_one_dot_eight(tmp_path):
+    (tmp_path / "build.gradle").write_text("sourceCompatibility = JavaVersion.VERSION_1_8\n")
+    assert run(tmp_path, {"java": "1.8.0"})["project.java.gradle"].status is Status.PASS
+    assert run(tmp_path, {"java": "1.7.0"})["project.java.gradle"].status is Status.FAIL
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "// sourceCompatibility = JavaVersion.VERSION_17\n",
+        "/* sourceCompatibility = 17 */\n",
+        'sourceCompatibility = project.property("javaVersion")\n',
+        "sourceCompatibility = JavaVersion.VERSION_1_17_X\n",
+    ],
+)
+def test_gradle_without_a_supported_target_does_not_probe(tmp_path, text):
+    (tmp_path / "build.gradle").write_text(text)
+
+    def unexpected_tool(*args):
+        pytest.fail("No supported Java target; no tool should be probed")
+
+    assert check_runtimes(tmp_path, unexpected_tool) == []
+
+
+def test_pom_target_wins_over_gradle(tmp_path):
+    (tmp_path / "pom.xml").write_text(
+        POM.format("<maven.compiler.release>21</maven.compiler.release>")
+    )
+    (tmp_path / "build.gradle").write_text("sourceCompatibility = 17\n")
+    results = run(tmp_path, {"java": "21.0.1"})
+    assert set(results) == {"java.version", "project.java.maven"}
+
+
+def test_gradle_java_id_has_an_explanation(tmp_path):
+    (tmp_path / "build.gradle").write_text("sourceCompatibility = 17\n")
+    ids = {r.check_id for r in check_runtimes(tmp_path, fake({"java": "17.0.9"}))}
+    assert "project.java.gradle" in ids and ids <= set(EXPLANATIONS)
+
+
+@pytest.mark.parametrize(
+    "filename, text, cid",
+    [
+        ("pom.xml", POM.format("<maven.compiler.source>8</maven.compiler.source>"), "maven"),
+        ("build.gradle", "sourceCompatibility = 8\n", "gradle"),
+        ("build.gradle", "sourceCompatibility = JavaVersion.VERSION_1_8\n", "gradle"),
+    ],
+)
+def test_java_8_target_accepts_both_version_schemes(tmp_path, filename, text, cid):
+    (tmp_path / filename).write_text(text)
+    for installed, want in [("1.8.0", "pass"), ("17.0.9", "pass"), ("1.7.0", "fail")]:
+        assert run(tmp_path, {"java": installed})[f"project.java.{cid}"].status.value == want
+
+
+def test_pom_comments_are_ignored(tmp_path):
+    old = "<!-- <maven.compiler.release>21</maven.compiler.release> -->"
+    (tmp_path / "pom.xml").write_text(POM.format(old))
+    assert check_runtimes(tmp_path, fake({"java": "17.0.9"})) == []
+    new = "<maven.compiler.release> 17 </maven.compiler.release>"
+    (tmp_path / "pom.xml").write_text(POM.format(old + new))
+    assert run(tmp_path, {"java": "17.0.9"})["project.java.maven"].status is Status.PASS
+
+
+def test_gradle_strings_do_not_start_comments(tmp_path):
+    (tmp_path / "build.gradle").write_text(
+        "include '**/*.java'\nurl = \"https://example.com\"; sourceCompatibility = 17\n"
+    )
+    assert run(tmp_path, {"java": "11.0.2"})["project.java.gradle"].status is Status.FAIL
+
+
+@pytest.mark.parametrize(
+    "filename, text",
+    [
+        ("pom.xml", "<maven.compiler.release>" + " " * 900_000),
+        ("pom.xml", "<!-- " * 180_000),
+        ("pom.xml", "<maven.compiler.release>" * 40_000),
+        ("build.gradle", "/* " * 300_000),
+        ("build.gradle", '\\"' * 450_000),
+        ("build.gradle", "sourceCompatibility" + " " * 900_000),
+    ],
+)
+def test_hostile_java_files_are_parsed_quickly(tmp_path, filename, text):
+    (tmp_path / filename).write_text(text)
+    start = time.perf_counter()
+    assert check_runtimes(tmp_path, fake({"java": "17.0.9"})) == []
+    assert time.perf_counter() - start < 10  # the quadratic version needed hours
