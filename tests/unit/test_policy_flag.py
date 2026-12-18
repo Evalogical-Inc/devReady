@@ -81,6 +81,10 @@ def test_invalid_policy_is_one_error_and_run_continues(tmp_path, capsys):
     errors = [r for r in rep["results"] if r["check_id"] == "policy.file"]
     assert len(errors) == 1 and errors[0]["status"] == "error"
     assert "git.version" in _results(rep)  # normal checks still ran
+    assert code == 2
+    assert (
+        _check(["--project", str(tmp_path), "--policy", str(bad), "--only", "git"], capsys)[0] == 2
+    )
     assert "IGNORE" not in json.dumps(rep) and "bad.json" not in json.dumps(rep)
 
 

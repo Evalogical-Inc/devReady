@@ -147,7 +147,7 @@ devready --version
 |---|---|
 | `0` | No blocking failures |
 | `1` | A project requirement is not met |
-| `2` | Invalid usage (e.g. bad `--project` path) |
+| `2` | Invalid usage (e.g. bad `--project` path or unusable `--policy` file) |
 | `3` | Internal error |
 
 | Status | Meaning |
@@ -221,7 +221,7 @@ devready check --policy org-policy.json --recursive  # applies to every package
 - **`require`:** any tool DevReady knows (git, node, npm, python, docker, go, ruby, java, rust, dotnet, pnpm, yarn, bun, terraform, deno, php, dart). `"*"` means "must be installed". Results are `policy.<tool>.require`. A missing tool fails; a tool whose version can't be read is `skip` ("not evaluated"), never `pass`.
 - **`skip` and `env`:** the policy's `skip` is added to the project's; `env` names must be set (values are never read), as `policy.env.required`.
 - **Precedence:** policy results can't be hidden by a repo's `.devready.json` `skip`. Both the policy and the project's own `require` must be satisfied.
-- **Safety:** a local file path only; URLs are never fetched (download the file in CI first). An invalid or missing file gives one `policy.file` error and the run continues without it. Without `--policy` nothing changes.
+- **Safety:** a local file path only; URLs are never fetched (download the file in CI first). An invalid or missing file gives one `policy.file` error; the other checks still run, and `check` exits `2` so CI cannot pass without the policy. Without `--policy` nothing changes.
 
 ## Use it in CI (GitHub Actions)
 
@@ -326,7 +326,7 @@ See [docs/security.md](docs/security.md) for the model, [docs/versioning.md](doc
 
 ## Limitations
 
-- Checks today: Python, Git (+ identity set), Node.js, npm, project pins (`.nvmrc`, `.node-version`, `.python-version`, `.tool-versions`, `package.json` engines, `pyproject.toml` requires-python), `.env.example` vs `.env` key names, Docker CLI + daemon, compose file validity and image platform (arm64 vs amd64) mismatch (only when the project has a Dockerfile/compose file), free disk space, Windows long paths, PowerShell policy, line endings, WSL version and Docker Desktop engine, macOS/Linux build tools, and (only when the project declares them) Go, Ruby, Java, Rust, .NET, pnpm, Yarn, Bun, Terraform and Deno pins, PHP and Dart requirements, `.env` not git-ignored, `node_modules` vs lockfile, Corepack when `packageManager` names pnpm or Yarn, declared ports already in use, `make` when a Makefile exists, `just` when a justfile exists, and `task` when a Taskfile exists.
+- Checks today: Python, Git (+ identity set), Node.js, npm, project pins (`.nvmrc`, `.node-version`, `.python-version`, `.tool-versions`, `package.json` engines, `pyproject.toml` requires-python), `.env.example` vs `.env` key names, Docker CLI + daemon, compose file validity and image platform (arm64 vs amd64) mismatch (only when the project has a Dockerfile/compose file), free disk space, Windows long paths, PowerShell policy, line endings, WSL version and Docker Desktop engine, macOS/Linux build tools, and (only when the project declares them) Go, Ruby, Java, Rust, .NET, pnpm, Yarn, Bun, Terraform and Deno pins, PHP and Dart requirements, `.env` not git-ignored, `node_modules` vs lockfile, Corepack when `packageManager` names pnpm or Yarn, declared ports already in use, `make` when a Makefile exists, `just` when a justfile exists, `task` when a Taskfile exists, Git LFS when `.gitattributes` uses it, and the pre-commit git hook when a pre-commit config exists.
 - The version-range matcher covers common npm/PEP 440 syntax; pre-releases and exotic ranges report `skip` rather than guess.
 - The Python version compared is the project's (`.venv`/`venv`, else the first `python` on PATH), and the result names the interpreter checked. DevReady does not look at other virtualenv locations (poetry, conda, pyenv shims).
 
@@ -339,7 +339,7 @@ See [docs/security.md](docs/security.md) for the model, [docs/versioning.md](doc
 - [x] Docker compose validity, image platform, Docker Desktop engine
 - [x] Exact version-switch commands in suggestions (first: `fnm`)
 - [x] Monorepo `--recursive` (#43)
-- [x] Org `--policy` file (#44)
+- [ ] Org `--policy` file (#44): CLI flag done; Action `policy` input, `init --policy` and org guide to do
 - [ ] VS Code extension (#45) (see [ROADMAP.md](ROADMAP.md))
 - [x] pre-commit hook (#32)
 - [ ] Homebrew tap (#31)

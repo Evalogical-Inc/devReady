@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `check` now exits `2` when the `--policy` (or `DEVREADY_POLICY`) file is missing or invalid, even if `--only`, `--skip` or `--baseline` hide the `policy.file` result.
 - New `devready check --policy FILE` (also `fix --plan`; or set `DEVREADY_POLICY`) applies an org policy file (`policy_version` 1 with `require`, `skip`, `env`) on top of each project's `.devready.json`, and to every package with `--recursive` (#44). New ids `policy.<tool>.require`, `policy.env.required` and `policy.file`. A required tool that is not installed fails; one whose version cannot be read is `skip` (not evaluated). A repo's `.devready.json` `skip` cannot hide `policy.*` results. Local paths only, URLs are never fetched. Without the flag nothing changes.
 - Correct zero-major caret ranges: `^0.2.3` now rejects `0.3.0`, and `^0.0.3` rejects `0.0.4`. Partial and wildcard caret ranges keep their documented npm-style bounds.
 - Check Terraform pins from `.terraform-version` and `.tool-versions`; warn on mismatches.
@@ -11,11 +12,14 @@
 - Version mismatch suggestions now support PATH-visible nvm, pyenv, mise, and asdf 0.16+ for Node/Python pins, retaining fnm priority for Node. Managers are looked up but never executed; ranges keep the generic suggestion (#61).
 - Add a `devready` pre-commit hook that runs `devready check` at the pre-push stage, including when no files match. Existing CLI options can be passed through `args` (#32).
 - New `devready check --recursive` for monorepos (#43). Packages come from `package.json` `workspaces` and `pnpm-workspace.yaml`, or from folders with pin files up to 3 levels deep. Tool versions, git identity and disk space are checked once; pins, health, Docker files and `.devready.json` per package. Text output has a section per package, `--format json` follows the new `docs/schema-multi.json`, SARIF and JUnit name the package, and `--baseline` compares a saved `--recursive` report package by package. The GitHub Action has a `recursive` input and the MCP tool a `recursive` argument. Up to 200 packages; symlinks are never followed. Output without the flag is unchanged.
+- Recursive discovery now excludes tool folders even when an explicit npm/pnpm workspace pattern targets one or a package below it, matching automatic scan behavior.
 - Results list `disk.space` right after `git.identity` instead of just before the config results. Ids and statuses are unchanged.
 - New `tasks.make` check: fails when the project has a `Makefile` (or `makefile`, `GNUmakefile`) and `make` is not installed. The Makefile is never read. Table-driven (`TASK_TOOLS` in `checks/tasks.py`), so other task runners are one row.
 - New `tasks.just` check: fails when the project has a `justfile` (or `Justfile`, `.justfile`) and `just` is not installed. The justfile is never read.
 - New `tasks.task` check: fails when the project has a `Taskfile.yml` or `Taskfile.yaml` and `task` is not installed. The Taskfile is never read.
 - New `node.corepack` check: when `package.json` `packageManager` names pnpm or Yarn, warns if Corepack is missing or the manager is not on PATH (`corepack enable`). Corepack is never run to change anything; the raw `packageManager` value is never reported.
+- New `git.lfs` check: fails when `.gitattributes` has a `filter=lfs` line and `git-lfs` is not installed. Only the root `.gitattributes` is read and no line is reported.
+- New `git.hooks` check: warns when the project has a `.pre-commit-config.yaml` but no git hook is installed (run `pre-commit install`). Uses the hooks directory git reports, so `core.hooksPath` and worktrees work. The config file is never reported.
 - Install with Homebrew on macOS and Linux: `brew install evalogical-inc/tap/devready` (#31). The formula lives in `Evalogical-Inc/homebrew-tap`, is built from the PyPI release, and is bumped by a PR the `homebrew` job in `publish.yml` opens after each release. DevReady itself is unchanged.
 
 ## 1.3.0 - 2026-11-04

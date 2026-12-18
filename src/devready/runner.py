@@ -6,6 +6,7 @@ from pathlib import Path
 from devready.checks.config import check_config, load_config
 from devready.checks.corepack import check_corepack
 from devready.checks.extras import check_disk, check_docker, check_git_identity
+from devready.checks.gitsetup import check_hooks, check_lfs
 from devready.checks.health import check_health
 from devready.checks.platform_checks import check_platform
 from devready.checks.policy import check_policy
@@ -54,6 +55,7 @@ def project_checks(
     results += check_corepack(root)
     results += check_runtimes(root) + check_health(root)
     results += check_docker(root) + check_platform(root) + check_tasks(root)
+    results += check_lfs(root) + check_hooks(root)
     results += [cfg_error] if cfg_error else check_config(cfg, node, py_version)
     if policy:
         results += check_policy(policy, (py_result, py_version), {} if probed is None else probed)
