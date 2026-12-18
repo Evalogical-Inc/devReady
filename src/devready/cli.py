@@ -200,6 +200,11 @@ def main(argv: list[str] | None = None) -> int:
     init_from.add_argument(
         "--policy", action="store_true", help="print a starter org policy file instead"
     )
+    init_from.add_argument(
+        "--from-ci",
+        metavar="WORKFLOW",
+        help="fill `require` from a GitHub Actions workflow file (node-version, python-version)",
+    )
     sub.add_parser("mcp", help="run as an MCP server over stdio")
     policy_help = (
         "org policy file (local path; or set DEVREADY_POLICY): extra requirements for this run"
@@ -220,6 +225,19 @@ def main(argv: list[str] | None = None) -> int:
         from devready.mcp_server import serve
 
         return serve()
+
+    if args.command == "init" and args.from_ci:
+        from devready.fromci import WorkflowError, load, parse, render
+
+        try:
+            require, notes = parse(load(Path(args.from_ci)))
+        except WorkflowError as e:
+            print(f"devready: {e}", file=sys.stderr)
+            return EXIT_USAGE
+        print(render(require))  # stdout stays valid JSON; what could not be read goes to stderr
+        for note in notes:
+            print(f"devready: {note}", file=sys.stderr)
+        return EXIT_OK
 
     if args.command == "init":
         from devready.checks.config import TEMPLATE
