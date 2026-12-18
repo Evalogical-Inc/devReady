@@ -11,9 +11,10 @@ from pathlib import Path
 
 from devready import __version__
 from devready.baseline import diff, load_baseline, load_project_baselines
-from devready.formats import fix_plan, junit, junit_projects, sarif_projects
+from devready.exporter import ExportError, render
+from devready.formats import fix_plan
 from devready.models import Result, Status
-from devready.runner import matches, report, report_projects, run_checks, run_recursive
+from devready.runner import matches, run_checks, run_recursive
 
 EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_INTERNAL = 0, 1, 2, 3
 
@@ -24,11 +25,20 @@ EXIT_CODES = """exit codes (check):
   2  invalid usage or unusable --policy file
   3  internal error"""
 
+EXPORT_EXIT_CODES = """DevReady writes only the report files you ask for, inside --output-dir.
+exit codes (export):
+  0  files written, no blocking failures
+  1  files written, a project requirement is not met
+  2  invalid usage (unknown format, existing file without --force, unsafe --output-dir)
+     or unusable --policy file
+  3  internal error"""
+
 SCORE_EXIT_CODES = """exit codes (score):
   0  score printed (and at or above --min, if given)
   1  --min was given and the score is below it, or is n/a (nothing evaluated)
   2  invalid usage or unusable --policy file
   3  internal error"""
+
 DIFF_EXIT_CODES = """exit codes (diff):
   0  no check is a new or worse failure in ACTUAL
   1  a check is a new or worse failure in ACTUAL
@@ -192,6 +202,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     fix = sub.add_parser("fix", help="print suggested fixes (never runs them)")
     fix.add_argument("--plan", action="store_true", help="required: list steps without running")
+    export = sub.add_parser(
+        "export",
+        help="run the checks once and write json, sarif and junit reports to a directory",
+        epilog=EXPORT_EXIT_CODES,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    export.add_argument("--output-dir", required=True, metavar="DIR", help="where to write")
+    export.add_argument(
+        "--formats",
+        default="json,sarif,junit",
+        help="comma-separated: json,sarif,junit (files: report.json, report.sarif, "
+        "report.junit.xml)",
+    )
+    export.add_argument("--force", action="store_true", help="overwrite existing report files")
+    export.add_argument("--recursive", action="store_true", help="also check workspace packages")
     score = sub.add_parser(
         "score",
         help="a 0-100 readiness score (pass 1, warn 0.5, fail 0; skip/error not counted)",
@@ -231,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
     policy_help = (
         "org policy file (local path; or set DEVREADY_POLICY): extra requirements for this run"
     )
-    for p in (check, fix, score):
+    for p in (check, fix, export, score):
         p.add_argument("--policy", metavar="FILE", help=policy_help)
         p.add_argument("--project", default=".", help="directory whose version pins to compare")
         p.add_argument("--only", action="append", default=[], metavar="ID", help="check id/prefix")
@@ -248,14 +273,17 @@ def main(argv: list[str] | None = None) -> int:
         return serve()
 
     if args.command == "init" and args.from_ci:
-        from devready.fromci import WorkflowError, load, parse, render
+        from devready.fromci import WorkflowError, load, parse
+        from devready.fromci import render as render_config
 
         try:
             require, notes = parse(load(Path(args.from_ci)))
         except WorkflowError as e:
             print(f"devready: {e}", file=sys.stderr)
             return EXIT_USAGE
-        print(render(require))  # stdout stays valid JSON; what could not be read goes to stderr
+        print(
+            render_config(require)
+        )  # stdout stays valid JSON; what could not be read goes to stderr
         for note in notes:
             print(f"devready: {note}", file=sys.stderr)
         return EXIT_OK
@@ -298,19 +326,31 @@ def main(argv: list[str] | None = None) -> int:
         )
         return EXIT_USAGE
 
+    export_targets = None
+    if args.command == "export":
+        from devready.exporter import parse_formats, plan
+
+        try:  # validate before running any checks
+            formats = parse_formats(args.formats)
+            export_targets = plan(Path(args.output_dir), formats, args.force)
+        except ExportError as e:
+            print(f"devready: {e}", file=sys.stderr)
+            return EXIT_USAGE
+
     root = Path(args.project)
     if not root.is_dir():
         print(f"devready: not a directory: {args.project}", file=sys.stderr)
         return EXIT_USAGE
     if args.command == "generate":
-        from devready.generate import propose, render
+        from devready.generate import propose
+        from devready.generate import render as render_proposal
 
         try:
             entries = propose(root)
         except Exception as e:  # noqa: BLE001 - last-resort guard; never leak raw output
             print(f"devready: internal error ({type(e).__name__})", file=sys.stderr)
             return EXIT_INTERNAL
-        print(render(entries))
+        print(render_proposal(entries))
         return EXIT_OK
 
     policy, policy_error = None, None
@@ -339,6 +379,26 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "fix":
         print(fix_plan(projects[0][1]))
         return EXIT_OK
+
+    if export_targets is not None:
+        from devready.exporter import write
+
+        base = _sarif_base(args.project)
+        texts = {fmt: render(fmt, projects, recursive, base) for fmt, _ in export_targets}
+        try:
+            written = write(export_targets, texts)
+        except (ExportError, OSError) as e:
+            print(f"devready: {e if isinstance(e, ExportError) else 'could not write files'}",
+                  file=sys.stderr)  # fmt: skip
+            return EXIT_USAGE
+        print(f"Wrote {len(written)} report{'s' * (len(written) != 1)} from one run:")
+        for path in written:
+            print(f"  {path}")
+        if policy_error:  # same rule as `check`: CI must not pass unenforced
+            print(f"devready: {policy_error.summary}", file=sys.stderr)
+            return EXIT_USAGE
+        failed = any(r.status is Status.FAIL for _, rs in projects for r in rs)
+        return EXIT_FAILED if failed else EXIT_OK
 
     if args.command == "score":
         from devready.score import badge, compute, text
@@ -376,14 +436,10 @@ def main(argv: list[str] | None = None) -> int:
         shown = sum(len(rs) for _, rs in projects)
         print(f"Compared with baseline: {shown} of {total} changed.", file=sys.stderr)
     results = [r for _, rs in projects for r in rs]
-    if args.format == "json":
-        print(json.dumps(report_projects(projects) if recursive else report(results), indent=2))
-    elif args.format == "junit":
-        print(junit_projects(projects) if recursive else junit(results))
-    elif args.format == "sarif":
-        print(sarif_projects(projects, _sarif_base(args.project)))
-    else:
+    if args.format == "text":
         print(_sections_text(projects, args.quiet, _width(), _use_color()))
+    else:
+        print(render(args.format, projects, recursive, _sarif_base(args.project)))
     if policy_error:  # CI must not pass unenforced, whatever --only/--skip/--baseline hide
         return EXIT_USAGE
     if regressed is not None:  # with a baseline only a new or worse FAIL breaks the build

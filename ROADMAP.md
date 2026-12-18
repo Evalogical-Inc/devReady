@@ -44,6 +44,7 @@ Principles: read-only, local-first, zero runtime dependencies, Python >= 3.10, n
 - [x] Monorepo `--recursive` (#43): workspace discovery, machine-wide checks once and project checks per package, every output format, `--baseline`, Action `recursive` input, MCP `recursive` argument.
 - [x] Org `--policy` file (#44): `devready check --policy FILE` (or `DEVREADY_POLICY`), applied to every package with `--recursive`; Action `policy` input, `init --policy`, [guide](docs/org-policy.md).
 - [ ] VS Code extension (#45).
+- [x] `devready export`: one run, several report formats written to a directory you name.
 - [x] `devready score`: a 0-100 readiness score and SVG badge (public formula, no per-category weights).
 - [x] `devready init --from-ci`: fill `require` from a GitHub Actions workflow (GitHub Actions only; other CI systems can follow).
 - [x] `devready generate`: print proposed pin files from this machine (print-only; `--write` would need a maintainer decision).
@@ -54,7 +55,7 @@ The Docker checks from the same plan have shipped. Design and PR breakdown: [doc
 ## Decided against
 
 - A separate `doctor` command (`check` + `explain` covers it).
-- A `details` result field, `--watch`, or DevReady writing any file (`init` and `--baseline` print or read only). Adding a result field needs `schema_version: 2`.
+- A `details` result field, `--watch`, or DevReady writing any file other than the report files `devready export` creates on request (`init` and `--baseline` print or read only). Adding a result field needs `schema_version: 2`.
 - Executing project code or installing software.
 
 ## Opt-in only (needs a design review first)

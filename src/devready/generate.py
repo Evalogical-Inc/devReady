@@ -90,7 +90,7 @@ def render(entries: list[Entry]) -> str:
     lines += [
         "",
         "These record the versions installed on THIS machine: review them before committing.",
-        "DevReady never writes files: create the ones you want yourself with the values above.",
+        "This command never writes files: create the ones you want yourself with the values above.",
     ]
     return "\n".join(lines)
 
