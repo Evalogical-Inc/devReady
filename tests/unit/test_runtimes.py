@@ -1,4 +1,5 @@
 import json
+import time
 
 import pytest
 
@@ -314,3 +315,51 @@ def test_gradle_java_id_has_an_explanation(tmp_path):
     (tmp_path / "build.gradle").write_text("sourceCompatibility = 17\n")
     ids = {r.check_id for r in check_runtimes(tmp_path, fake({"java": "17.0.9"}))}
     assert "project.java.gradle" in ids and ids <= set(EXPLANATIONS)
+
+
+@pytest.mark.parametrize(
+    "filename, text, cid",
+    [
+        ("pom.xml", POM.format("<maven.compiler.source>8</maven.compiler.source>"), "maven"),
+        ("build.gradle", "sourceCompatibility = 8\n", "gradle"),
+        ("build.gradle", "sourceCompatibility = JavaVersion.VERSION_1_8\n", "gradle"),
+    ],
+)
+def test_java_8_target_accepts_both_version_schemes(tmp_path, filename, text, cid):
+    (tmp_path / filename).write_text(text)
+    for installed, want in [("1.8.0", "pass"), ("17.0.9", "pass"), ("1.7.0", "fail")]:
+        assert run(tmp_path, {"java": installed})[f"project.java.{cid}"].status.value == want
+
+
+def test_pom_comments_are_ignored(tmp_path):
+    old = "<!-- <maven.compiler.release>21</maven.compiler.release> -->"
+    (tmp_path / "pom.xml").write_text(POM.format(old))
+    assert check_runtimes(tmp_path, fake({"java": "17.0.9"})) == []
+    new = "<maven.compiler.release> 17 </maven.compiler.release>"
+    (tmp_path / "pom.xml").write_text(POM.format(old + new))
+    assert run(tmp_path, {"java": "17.0.9"})["project.java.maven"].status is Status.PASS
+
+
+def test_gradle_strings_do_not_start_comments(tmp_path):
+    (tmp_path / "build.gradle").write_text(
+        "include '**/*.java'\nurl = \"https://example.com\"; sourceCompatibility = 17\n"
+    )
+    assert run(tmp_path, {"java": "11.0.2"})["project.java.gradle"].status is Status.FAIL
+
+
+@pytest.mark.parametrize(
+    "filename, text",
+    [
+        ("pom.xml", "<maven.compiler.release>" + " " * 900_000),
+        ("pom.xml", "<!-- " * 180_000),
+        ("pom.xml", "<maven.compiler.release>" * 40_000),
+        ("build.gradle", "/* " * 300_000),
+        ("build.gradle", '\\"' * 450_000),
+        ("build.gradle", "sourceCompatibility" + " " * 900_000),
+    ],
+)
+def test_hostile_java_files_are_parsed_quickly(tmp_path, filename, text):
+    (tmp_path / filename).write_text(text)
+    start = time.perf_counter()
+    assert check_runtimes(tmp_path, fake({"java": "17.0.9"})) == []
+    assert time.perf_counter() - start < 10  # the quadratic version needed hours

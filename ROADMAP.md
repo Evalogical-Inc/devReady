@@ -13,7 +13,7 @@ Principles: read-only, local-first, zero runtime dependencies, Python >= 3.10, n
 
 **Runtimes and pins**
 - [ ] `uv` / `pip` (needs a pin file to compare against).
-- [ ] `pom.xml` / `build.gradle` Java targets.
+- [x] `pom.xml` / `build.gradle` Java targets (#59, #62; literal declarations only).
 - [x] `Gemfile` ruby version (#13; literal pins only, Gemfile code is never executed).
 - [x] Table-drive the Node/Python pins in `project.py` (`PINS`), like `checks/runtimes.py`.
 
@@ -36,13 +36,13 @@ Principles: read-only, local-first, zero runtime dependencies, Python >= 3.10, n
 
 **Quality**
 - [x] Real-tool runtime tests on CI (`tests/integration/test_runtimes_real.py`), including pnpm and Bun (installed in the CI job).
-- [x] GitHub Action runs on Ubuntu/Windows/macOS in CI (pass, fail and baseline fixtures). Not covered: `sarif` and multi-id `only`/`skip`.
+- [x] GitHub Action runs on Ubuntu/Windows/macOS in CI (pass, fail, baseline and SARIF fixtures, plus multi-id `only`/`skip` with JSON assertions).
 - [x] macOS/Linux compiler lookup runs for real on GitHub's Ubuntu and macOS runners (`tests/integration/`). Not covered: a machine *without* a toolchain, and Windows warning branches on a locked-down machine.
 
 ## Team features
 
 - [x] Monorepo `--recursive` (#43): workspace discovery, machine-wide checks once and project checks per package, every output format, `--baseline`, Action `recursive` input, MCP `recursive` argument.
-- [ ] Org `--policy` file (#44). Next; it can apply to every package `--recursive` finds.
+- [ ] Org `--policy` file (#44): `devready check --policy FILE` (or `DEVREADY_POLICY`) is done, applied to every package with `--recursive`. To do: Action `policy` input, `init --policy`, org guide.
 - [ ] VS Code extension (#45).
 
 The Docker checks from the same plan have shipped. Design and PR breakdown: [docs/plans/features-5-8.md](docs/plans/features-5-8.md).

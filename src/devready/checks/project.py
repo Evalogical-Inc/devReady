@@ -18,9 +18,13 @@ MAX_BYTES = 1_000_000
 
 
 def _read(path: Path) -> str | None:
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_BYTES:
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_BYTES:
+            return None
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        # Files can be unreadable or disappear between the metadata check and read.
         return None
-    return path.read_text(encoding="utf-8", errors="replace")
 
 
 def _compare(

@@ -13,12 +13,65 @@ from pathlib import Path
 from devready.checks.project import _compare, _read
 from devready.checks.tools import check_tool
 from devready.models import Result, Status
-from devready.versions import parse_version
+from devready.versions import SAFE_SPEC, parse_version
 
 
 def _first_version(text: str) -> str | None:
     m = re.search(r"\d+(?:\.\d+){0,2}", text.strip().split("\n", 1)[0])
     return m.group() if m else None
+
+
+def _sdkman(name: str) -> Callable[[str], str | None]:
+    def extract(text: str) -> str | None:
+        match = re.search(
+            rf"^[ \t]*{re.escape(name)}[ \t]*=[ \t]*([0-9]+(?:\.[0-9]+){{0,2}})"
+            r"(?:-[A-Za-z0-9][A-Za-z0-9._-]*)?[ \t]*(?:#[^\r\n]*)?\r?$",
+            text,
+            re.M,
+        )
+        return match.group(1) if match else None
+
+    return extract
+
+
+def _composer_php(text: str) -> str | None:
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    requirements = data.get("require") if isinstance(data, dict) else None
+    spec = requirements.get("php") if isinstance(requirements, dict) else None
+    return spec if isinstance(spec, str) and SAFE_SPEC.fullmatch(spec) else None
+
+
+def _pubspec_sdk(text: str) -> str | None:
+    in_environment = False
+    child_indent = None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if not in_environment:
+            if re.fullmatch(r"environment:[ \t]*(?:#.*)?", line):
+                in_environment = True
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent == 0:
+            break
+        if child_indent is None:
+            child_indent = indent
+        if indent != child_indent:
+            continue
+        match = re.fullmatch(r"sdk:[ \t]*(.*)", stripped)
+        if not match:
+            continue
+        spec = match.group(1).split("#", 1)[0].strip()
+        if spec.startswith(("'", '"')):
+            if len(spec) < 2 or spec[-1] != spec[0]:
+                return None
+            spec = spec[1:-1]
+        return spec if SAFE_SPEC.fullmatch(spec) else None
+    return None
 
 
 def _go_mod(text: str) -> str | None:
@@ -39,13 +92,20 @@ def _gemfile(text: str) -> str | None:
 _VERSION_VALUE = re.compile(r"\d+(?:\.\d+){0,2}")
 _PROPERTY = re.compile(r"<([A-Za-z0-9_.-]{1,60})>\s*([^<>\s]{1,40})\s*</\1\s*>")
 _PROPERTY_REF = re.compile(r"\$\{([A-Za-z0-9_.-]{1,60})\}")
-_POM_RELEASE = re.compile(
-    r"<maven\.compiler\.release>\s*([^<]{1,40}?)\s*</maven\.compiler\.release>"
-)
+_POM_RELEASE = re.compile(r"<maven\.compiler\.release>([^<]{1,200})</maven\.compiler\.release>")
 _POM_SOURCE = re.compile(
-    r"<maven\.compiler\.(?:source|target)>\s*([^<]{1,40}?)\s*</maven\.compiler\.(?:source|target)>"
+    r"<maven\.compiler\.(?:source|target)>([^<]{1,200})</maven\.compiler\.(?:source|target)>"
 )
-_POM_PLUGIN_RELEASE = re.compile(r"<release>\s*([^<]{1,40}?)\s*</release>")
+_POM_PLUGIN_RELEASE = re.compile(r"<release>([^<]{1,200})</release>")
+# An unclosed comment runs to the end of the file, as it would for the real parser.
+_XML_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
+
+
+def _java_min(value: str) -> str | None:
+    """`17` -> `>=17`. Java 8 and older report themselves as 1.x, so `8` -> `>=1.8`."""
+    if not _VERSION_VALUE.fullmatch(value):
+        return None
+    return f">=1.{value}" if value in ("5", "6", "7", "8") else f">={value}"
 
 
 def _pom_java(text: str) -> str | None:
@@ -56,6 +116,7 @@ def _pom_java(text: str) -> str | None:
     an unresolved `${property}` is returned untouched so `_compare` reports skip without echoing
     it. `release` is a compiler target, so a newer JDK satisfies it.
     """
+    text = _XML_COMMENT.sub("", text)
     props = dict(_PROPERTY.findall(text))
     m = _POM_RELEASE.search(text) or _POM_SOURCE.search(text)
     if m is None and "maven-compiler-plugin" in text:
@@ -68,9 +129,7 @@ def _pom_java(text: str) -> str | None:
         if ref is None or ref.group(1) not in props:
             break
         value = props[ref.group(1)].strip()
-    if _VERSION_VALUE.fullmatch(value):
-        return f">={value}"
-    return value if _PROPERTY_REF.fullmatch(value) else None
+    return _java_min(value) or (value if _PROPERTY_REF.fullmatch(value) else None)
 
 
 _GRADLE_COMPAT = re.compile(
@@ -78,6 +137,10 @@ _GRADLE_COMPAT = re.compile(
         (?:JavaVersion\.VERSION_(\d+)(?:_(\d+))?|["']?(\d+(?:\.\d+){0,2})["']?)
         (?![A-Za-z0-9_.])""",
     re.X,
+)
+# Strings are matched so that "https://..." or "**/*.java" does not start a comment.
+_GRADLE_COMMENT = re.compile(
+    r"""("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|//[^\n]*|/\*.*?(?:\*/|\Z)""", re.S
 )
 _GRADLE_TOOLCHAIN = re.compile(r"JavaLanguageVersion\.of\(\s*(\d+(?:\.\d+){0,2})\s*\)")
 
@@ -88,8 +151,7 @@ def _gradle_java(text: str) -> str | None:
     Groovy and Kotlin are never evaluated. Comments are stripped first so a commented-out
     declaration does not count; an unrecognized value adds no result.
     """
-    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
-    text = re.sub(r"//[^\r\n]*", "", text)
+    text = _GRADLE_COMMENT.sub(lambda m: m.group(1) or "", text)
     m = _GRADLE_TOOLCHAIN.search(text)
     if m is not None:
         value = m.group(1)
@@ -101,7 +163,7 @@ def _gradle_java(text: str) -> str | None:
             value = f"{m.group(1)}.{m.group(2)}" if m.group(2) else m.group(1)
         else:
             value = m.group(3)
-    return f">={value}" if _VERSION_VALUE.fullmatch(value) else None
+    return _java_min(value)
 
 
 def _rust(text: str) -> str | None:
@@ -136,6 +198,16 @@ def _pkg_manager(name: str) -> Callable[[str], str | None]:
 # key -> (title, exe, version args, docs, .tool-versions name,
 #         [(id, file, extractor, miss[, result title])])
 RUNTIMES: dict[str, tuple] = {
+    "terraform": ("Terraform", "terraform", ("version",),
+              "https://developer.hashicorp.com/terraform/install", "terraform",
+              [("project.terraform.pin", ".terraform-version", _first_version, Status.WARN)]),
+    "deno": ("Deno", "deno", ("--version",),
+              "https://docs.deno.com/runtime/getting_started/installation/", "deno",
+              [("project.deno.pin", ".dvmrc", _first_version, Status.WARN)]),
+    "php": ("PHP", "php", ("--version",), "https://www.php.net/downloads.php", "php",
+              [("project.php.composer", "composer.json", _composer_php, Status.FAIL)]),
+    "dart": ("Dart", "dart", ("--version",), "https://dart.dev/get-dart", "dart",
+              [("project.dart.pubspec", "pubspec.yaml", _pubspec_sdk, Status.FAIL)]),
     "go": ("Go", "go", ("version",), "https://go.dev/doc/install", "golang",
            [("project.go.mod", "go.mod", _go_mod, Status.FAIL)]),
     "ruby": ("Ruby", "ruby", ("--version",), "https://www.ruby-lang.org/en/downloads/", "ruby",
@@ -143,6 +215,7 @@ RUNTIMES: dict[str, tuple] = {
               ("project.ruby.gemfile", "Gemfile", _gemfile, Status.WARN)]),
     "java": ("Java", "java", ("-version",), "https://adoptium.net/", "java",
              [("project.java.pin", ".java-version", _first_version, Status.WARN),
+              ("project.java.sdkman", ".sdkmanrc", _sdkman("java"), Status.WARN),
               ("project.java.maven", "pom.xml", _pom_java, Status.FAIL,
                "Java target (Maven)"),
               ("project.java.gradle", "build.gradle", _gradle_java, Status.FAIL,
