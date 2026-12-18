@@ -1,5 +1,6 @@
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -245,3 +246,12 @@ def test_hooks_real_repo_honours_core_hooks_path(tmp_path):
 def test_hooks_id_is_explained_and_catalogued():
     catalog = (Path(__file__).parents[2] / "docs" / "checks.md").read_text()
     assert "git.hooks" in EXPLANATIONS and "`git.hooks`" in catalog
+
+
+@pytest.mark.parametrize("tail", ["\n" * 400_000, "[" + "\ndefault_install_hook_types:[" * 30_000])
+def test_hooks_hostile_config_is_parsed_quickly(tmp_path, tail):
+    (tmp_path / CONFIG).write_text("default_install_hook_types:" + tail)
+    start = time.perf_counter()
+    (r,) = check_hooks(tmp_path, fake_run(tmp_path))
+    assert r.status is Status.WARN
+    assert time.perf_counter() - start < 10  # the backtracking version needed hours

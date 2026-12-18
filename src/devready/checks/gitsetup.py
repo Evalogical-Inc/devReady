@@ -49,7 +49,8 @@ def check_lfs(root: Path, tool: Callable = check_tool) -> list[Result]:
 
 HOOKS_DOCS = "https://pre-commit.com/#install"
 _HOOK_TYPES = re.compile(
-    r"^default_install_hook_types\s*:\s*(\[[^\]]*\]|(?:\s*\n\s*-\s*[\w-]+)+)", re.MULTILINE
+    r"^default_install_hook_types[ \t]*:[ \t]*(\[[^\]]{0,500}\]|(?:\r?\n[ \t]*-[ \t]*[\w-]+)+)",
+    re.M,
 )
 
 

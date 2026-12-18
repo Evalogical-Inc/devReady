@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -29,6 +30,34 @@ def test_satisfies(ver, spec, want):
     assert satisfies(parse_version(ver), spec) is want
 
 
+@pytest.mark.parametrize(
+    "ver,spec,want",
+    [
+        ("1.2.0", "~1.2", True),
+        ("1.2.99", "~1.2", True),
+        ("1.3.0", "~1.2", False),
+        ("1.1.99", "~1.2", False),
+        ("1.2.2", "~1.2.3", False),
+        ("1.2.4", "~1.2.3", True),
+        ("1.3.0", "~1.2.3", False),
+        ("1.9.0", "~1", True),
+        ("2.0.0", "~1", False),
+        ("0.3.0", "~0.2", False),
+        ("1.3.0", "~1.2.x", False),
+        ("1.3.0", "~=1.2", True),
+        ("1.3.0", "~=1.2.0", False),
+    ],
+)
+def test_tilde_and_compatible_release_bounds(ver, spec, want):
+    assert satisfies(parse_version(ver), spec) is want
+
+
+def test_node_engines_tilde_rejects_next_minor(tmp_path):
+    (tmp_path / "package.json").write_text(json.dumps({"engines": {"node": "~20.11"}}))
+    results = {r.check_id: r for r in check_project(tmp_path, "20.12.0", None)}
+    assert results["project.node.engines"].status is Status.FAIL
+
+
 def test_project_mismatch_and_no_echo(tmp_path):
     (tmp_path / "package.json").write_text(json.dumps({"engines": {"node": ">=22"}}))
     (tmp_path / "pyproject.toml").write_text('[project]\nrequires-python = ">=3.10"\n')
@@ -43,6 +72,30 @@ def test_project_bad_json_and_empty(tmp_path):
     assert check_project(tmp_path, None, None) == []
     (tmp_path / "package.json").write_text("{nope")
     assert check_project(tmp_path, "20.0.0", None)[0].status is Status.ERROR
+
+
+@pytest.mark.parametrize(
+    "operation,error", [("read_text", PermissionError), ("stat", FileNotFoundError)]
+)
+def test_unreadable_pin_falls_back_without_aborting_other_checks(
+    tmp_path, monkeypatch, operation, error
+):
+    (tmp_path / ".nvmrc").write_text("22\n")
+    (tmp_path / ".node-version").write_text("20\n")
+    (tmp_path / ".python-version").write_text("3.12\n")
+    original = getattr(Path, operation)
+
+    def unavailable(path, *args, **kwargs):
+        if path.name == ".nvmrc":
+            raise error("private file details")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, operation, unavailable)
+    results = {r.check_id: r for r in check_project(tmp_path, "20.1.0", "3.12.4")}
+    assert results["project.node.pin"].status is Status.PASS
+    assert results["project.node.pin"].file == ".node-version"
+    assert results["project.python.pin"].status is Status.PASS
+    assert "private file details" not in str(results)
 
 
 def test_unparseable_spec_is_never_echoed_even_when_tool_missing(tmp_path):
