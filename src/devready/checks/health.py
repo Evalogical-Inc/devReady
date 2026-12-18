@@ -9,6 +9,7 @@ import json
 import re
 import shutil
 import socket
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -27,7 +28,9 @@ _SCRIPT_PORT = re.compile(
 
 def _listening(port: int) -> bool:
     with socket.socket() as s:
-        s.settimeout(0.3)
+        # A busy machine can take over 0.3s to accept, which would report a used port as free.
+        # Windows keeps the short limit: it takes about 2s to refuse a closed port.
+        s.settimeout(0.3 if sys.platform == "win32" else 2)
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 
