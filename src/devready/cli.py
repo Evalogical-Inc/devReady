@@ -178,7 +178,11 @@ def main(argv: list[str] | None = None) -> int:
     fix.add_argument("--plan", action="store_true", help="required: list steps without running")
     explain = sub.add_parser("explain", help="explain what a check id means")
     explain.add_argument("check_id")
-    sub.add_parser("init", help="print a starter .devready.json (does not write it)")
+    init = sub.add_parser("init", help="print a starter .devready.json (does not write it)")
+    init_from = init.add_mutually_exclusive_group()
+    init_from.add_argument(
+        "--policy", action="store_true", help="print a starter org policy file instead"
+    )
     sub.add_parser("mcp", help="run as an MCP server over stdio")
     policy_help = (
         "org policy file (local path; or set DEVREADY_POLICY): extra requirements for this run"
@@ -202,8 +206,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "init":
         from devready.checks.config import TEMPLATE
+        from devready.checks.policy import TEMPLATE as POLICY_TEMPLATE
 
-        print(TEMPLATE)
+        print(POLICY_TEMPLATE if args.policy else TEMPLATE)
         return EXIT_OK
 
     if args.command == "explain":

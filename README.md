@@ -139,6 +139,7 @@ devready check --policy org.json  # also apply an org policy file (see below)
 devready check --format json > baseline.json   # save a snapshot (commit it for a team baseline)
 devready check --baseline baseline.json          # show only what changed; fail only on new/worse failures
 devready init > .devready.json    # optional config: skip ids, require node/python, required env names
+devready init --policy > org.json # starter org policy file
 devready mcp                      # run as an MCP server over stdio
 devready --version
 ```
@@ -223,12 +224,14 @@ devready check --policy org-policy.json --recursive  # applies to every package
 - **Precedence:** policy results can't be hidden by a repo's `.devready.json` `skip`. Both the policy and the project's own `require` must be satisfied.
 - **Safety:** a local file path only; URLs are never fetched (download the file in CI first). An invalid or missing file gives one `policy.file` error; the other checks still run, and `check` exits `2` so CI cannot pass without the policy. Without `--policy` nothing changes.
 
+`devready init --policy` prints a starter file, and the GitHub Action takes a `policy:` input. Full guide: [docs/org-policy.md](docs/org-policy.md).
+
 ## Use it in CI (GitHub Actions)
 
 ```yaml
 - uses: Evalogical-Inc/devReady@v1.3.0
   with:
-    skip: project.ports                  # optional; also: only, format, project, recursive, version
+    skip: project.ports                  # optional; also: only, format, project, recursive, policy, version
 ```
 
 To show findings in GitHub code scanning, save a SARIF report and upload it. Pin findings point at the file that declares the pin (`package.json`, `.nvmrc`, `go.mod`, ...); tool-only findings have no file.
@@ -244,7 +247,7 @@ To show findings in GitHub code scanning, save a SARIF report and upload it. Pin
     sarif_file: devready.sarif
 ```
 
-The job fails when a declared requirement is unmet (`fail`). It installs `devready-cli` from PyPI, so flags added after your installed release (`--only`, `--skip`, junit/sarif, `recursive: true`) need a release that includes them; set `version:` to pin one.
+The job fails when a declared requirement is unmet (`fail`). It installs `devready-cli` from PyPI, so flags added after your installed release (`--only`, `--skip`, junit/sarif, `recursive: true`, `policy:`) need a release that includes them; set `version:` to pin one.
 
 ## Use it with pre-commit
 
@@ -339,7 +342,7 @@ See [docs/security.md](docs/security.md) for the model, [docs/versioning.md](doc
 - [x] Docker compose validity, image platform, Docker Desktop engine
 - [x] Exact version-switch commands in suggestions (first: `fnm`)
 - [x] Monorepo `--recursive` (#43)
-- [ ] Org `--policy` file (#44): CLI flag done; Action `policy` input, `init --policy` and org guide to do
+- [x] Org `--policy` file (#44)
 - [ ] VS Code extension (#45) (see [ROADMAP.md](ROADMAP.md))
 - [x] pre-commit hook (#32)
 - [ ] Homebrew tap (#31)

@@ -1,6 +1,6 @@
 import json
 
-from devready.checks.policy import check_policy
+from devready.checks.policy import check_policy, load_policy
 from devready.cli import main
 from devready.models import Result, Status
 
@@ -189,3 +189,11 @@ def test_fix_plan_accepts_policy(tmp_path, capsys):
     pol = _policy(tmp_path, require={"python": ">=999"})
     assert main(["fix", "--plan", "--project", str(tmp_path), "--policy", pol]) == 0
     assert "does not satisfy policy" in capsys.readouterr().out
+
+
+def test_init_policy_prints_a_valid_starter(tmp_path, capsys):
+    assert main(["init", "--policy"]) == 0
+    path = tmp_path / "org.json"
+    path.write_text(capsys.readouterr().out)
+    loaded, error = load_policy(path)
+    assert error is None and loaded["policy_version"] == 1
