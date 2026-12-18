@@ -92,4 +92,6 @@ EXPLANATIONS = {
     "tasks.just": "just runs the project's justfile recipes. Checked only when a justfile exists; the justfile itself is never read.",
     "tasks.task": "Task (go-task) runs the project's Taskfile recipes. Checked only when a Taskfile.yml or Taskfile.yaml exists; the Taskfile itself is never read.",
     "node.corepack": "Corepack provides the pnpm or Yarn version that package.json packageManager pins. Checked only when packageManager names pnpm or yarn. DevReady never runs corepack enable: it warns when the manager is not on PATH (run corepack enable) or when neither Corepack nor the manager is installed. npm and Bun are not Corepack managers.",
+    "git.lfs": "Git LFS stores large files outside the repository. Checked only when .gitattributes has a filter=lfs line (comments ignored, nested .gitattributes not read). Without git-lfs, those files are checked out as small pointer files.",
+    "git.hooks": "pre-commit runs the project's checks before each commit, but only after `pre-commit install` has put a hook into the repository. Checked only when .pre-commit-config.yaml exists. The hooks directory is the one git itself uses (core.hooksPath is honoured), so Husky setups do not warn. The config file is never reported.",
 }
